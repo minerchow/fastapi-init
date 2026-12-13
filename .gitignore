@@ -17,3 +17,11 @@ opencode.jsonc
 
 # Logs
 logs/
+
+.env
+.env.pre
+.env.production
+.env.test
+
+.freebuff/
+.qoder/
