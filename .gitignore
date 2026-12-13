@@ -1,0 +1,19 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+mcp.json
+.codeartsdoer
+.codegraph
+.ruff_cache
+.mcp.json
+opencode.jsonc
+
+# Logs
+logs/
