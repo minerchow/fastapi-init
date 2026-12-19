@@ -39,6 +39,11 @@ class ErrorCode(IntEnum):
     ROLE_NOT_FOUND = 40002
     MENU_NOT_FOUND = 40003
     MENU_HAS_CHILDREN = 40004
+    ROLE_ALREADY_EXISTS = 40005
+    PERMISSION_ALREADY_EXISTS = 40006
+    PERMISSION_NOT_FOUND = 40007
+    ROLE_IN_USE = 40008
+    MENU_PARENT_INVALID = 40009
 
 
 _DEFAULT_MESSAGES: dict[ErrorCode, str] = {
@@ -60,6 +65,11 @@ _DEFAULT_MESSAGES: dict[ErrorCode, str] = {
     ErrorCode.ROLE_NOT_FOUND: "角色不存在",
     ErrorCode.MENU_NOT_FOUND: "菜单不存在",
     ErrorCode.MENU_HAS_CHILDREN: "菜单下存在子菜单，无法删除",
+    ErrorCode.ROLE_ALREADY_EXISTS: "角色名已存在",
+    ErrorCode.PERMISSION_ALREADY_EXISTS: "权限编码已存在",
+    ErrorCode.PERMISSION_NOT_FOUND: "权限不存在",
+    ErrorCode.ROLE_IN_USE: "角色仍被用户使用，无法删除",
+    ErrorCode.MENU_PARENT_INVALID: "上级菜单不合法",
 }
 
 

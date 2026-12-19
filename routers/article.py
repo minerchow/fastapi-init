@@ -2,7 +2,7 @@ import math
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config.db_conf import get_db
+from config.db_conf import get_db, get_read_db
 from models.user import User
 from models.article import Article
 from schemas.article import ArticleCreate, ArticleUpdate, ArticleResponse, ArticleListResponse
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/articles", tags=["articles"])
 async def list_articles(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ARTICLE_READ))
 ):
     articles, total = await get_articles(db, page, page_size)
@@ -43,7 +43,7 @@ async def list_articles(
 @router.get("/{article_id}")
 async def get_article_detail(
     article_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ARTICLE_READ))
 ):
     article = await get_article_by_id(db, article_id)

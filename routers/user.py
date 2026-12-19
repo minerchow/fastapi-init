@@ -3,19 +3,22 @@ import math
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config.db_conf import get_db
+from config.db_conf import get_db, get_read_db
 from models.user import User
 from schemas.user import UserCreate, UserResponse, UserLogin, LoginResponse, TokenData, RefreshTokenRequest, UserRoleUpdate, UserListResponse
 from crud.user import get_user_by_username, create_user, get_user_by_id, get_users, update_user_roles, soft_delete_user
 from utils.response import success_response
+from utils.business_exception import BusinessException
+from utils.error_codes import ErrorCode
 from utils.auth import get_current_user, create_login_tokens, verify_refresh_token, rotate_tokens, revoke_user_tokens
 from utils.security import verify_password_async
 from utils.permissions import require_permission, USER_READ, USER_DELETE, USER_ASSIGN_ROLE
+from utils.rate_limit import rate_limit
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
 
-@router.post("/register")
+@router.post("/register", dependencies=[rate_limit(times=5, seconds=60, key_prefix="register")])
 async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
     if user_data.password != user_data.confirm_password:
         raise HTTPException(
@@ -25,10 +28,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
 
     existing_user = await get_user_by_username(db, user_data.username)
     if existing_user:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="用户名已存在"
-        )
+        raise BusinessException(ErrorCode.USER_ALREADY_EXISTS)
     new_user = await create_user(db, user_data)
     return success_response(
         message="注册成功",
@@ -36,7 +36,7 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
     )
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[rate_limit(times=10, seconds=60, key_prefix="login")])
 async def login(login_data: UserLogin, db: AsyncSession = Depends(get_db)):
     user = await get_user_by_username(db, login_data.username)
     if not user:
@@ -88,7 +88,7 @@ async def get_user_info(user: User = Depends(get_current_user)):
 async def list_users(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(USER_READ))
 ):
     users, total = await get_users(db, page, page_size)
@@ -109,7 +109,7 @@ async def list_users(
 @router.get("/{user_id}")
 async def get_user_detail(
     user_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(USER_READ))
 ):
     target_user = await get_user_by_id(db, user_id)

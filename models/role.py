@@ -24,11 +24,13 @@ class Role(Base):
     __tablename__ = "role"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    # 不加 DB 唯一约束（同 menu.path）：唯一性由 routers/role.py 预查询保证。
+    name: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     description: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # 关联。secondaryjoin 过滤软删除权限，防止已删权限继续生效。
+    # 关系加载策略统一约定：selectin 声明在模型上，读路径不再叠加 joinedload（见 AGENTS.md）。
     permissions: Mapped[List["Permission"]] = relationship(
         "Permission",
         secondary=role_permission,

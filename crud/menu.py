@@ -1,6 +1,5 @@
 from collections import defaultdict
 
-from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -8,6 +7,9 @@ from models.menu import Menu
 from models.permission import Permission
 from models.user import User
 from schemas.menu import MenuCreate, MenuTreeNode, MenuUpdate
+from crud.helpers import apply_updates
+from utils.business_exception import BusinessException
+from utils.error_codes import ErrorCode
 
 # 菜单树最大层级（根为 1）。前端 antd Menu 目前渲染两级，这里留一级余量。
 # 只在 validate_parent_placement 强制；树组装不设深度闸门，
@@ -69,7 +71,9 @@ async def get_permission_code_map(
 async def require_permission_exists(db: AsyncSession, permission_id: int) -> None:
     codes = await get_permission_code_map(db, {permission_id})
     if permission_id not in codes:
-        raise HTTPException(status_code=400, detail=f"以下权限不存在: {[permission_id]}")
+        raise BusinessException(
+            ErrorCode.PARAM_INVALID, message=f"以下权限不存在: {[permission_id]}"
+        )
 
 
 # ==================== 树组装（纯函数，不碰 DB） ====================
@@ -211,12 +215,12 @@ def _parent_depth(by_id: dict[int, Menu], menu_id: int | None, parent_id: int) -
     visited: set[int] = set()
     while current is not None:
         if menu_id is not None and current == menu_id:
-            raise HTTPException(status_code=400, detail="上级菜单不能选择自己或自己的子菜单")
+            raise BusinessException(ErrorCode.MENU_PARENT_INVALID, message="上级菜单不能选择自己或自己的子菜单")
         if current in visited:
-            raise HTTPException(status_code=400, detail="现有菜单层级存在环，请先修复数据")
+            raise BusinessException(ErrorCode.MENU_PARENT_INVALID, message="现有菜单层级存在环，请先修复数据")
         node = by_id.get(current)
         if node is None:
-            raise HTTPException(status_code=400, detail="上级菜单不存在")
+            raise BusinessException(ErrorCode.MENU_PARENT_INVALID, message="上级菜单不存在")
         visited.add(current)
         current = node.parent_id
         depth += 1
@@ -252,7 +256,9 @@ def validate_parent_placement(
     height = _subtree_height(children_map, menu_id) if menu_id is not None else 1
     parent_depth = _parent_depth(by_id, menu_id, parent_id) if parent_id is not None else 0
     if parent_depth + height > MENU_MAX_DEPTH:
-        raise HTTPException(status_code=400, detail=f"菜单层级不能超过 {MENU_MAX_DEPTH} 级")
+        raise BusinessException(
+            ErrorCode.MENU_PARENT_INVALID, message=f"菜单层级不能超过 {MENU_MAX_DEPTH} 级"
+        )
 
 
 # ==================== 写入 ====================
@@ -288,10 +294,9 @@ async def update_menu(db: AsyncSession, menu: Menu, menu_data: MenuUpdate) -> Me
     if update_data.get("permission_id") is not None:
         await require_permission_exists(db, update_data["permission_id"])
 
-    # 与 crud/role.py:75-77 不同：Menu 没有 relationship 字段，
-    # 所以这里不需要跳过任何键，update_data 的每个键都是真实列。
-    for field, value in update_data.items():
-        setattr(menu, field, value)
+    # 与 crud/role.py 不同：Menu 没有 relationship 字段，
+    # update_data 的每个键都是真实列，直接 apply_updates。
+    apply_updates(menu, menu_data)
 
     await db.flush()
     await db.refresh(menu)
@@ -306,7 +311,9 @@ async def delete_menu(db: AsyncSession, menu: Menu) -> Menu:
     把子节点孤儿化到根则会擅自改变它们的导航层级。
     """
     if await count_child_menus(db, menu.id) > 0:
-        raise HTTPException(status_code=400, detail="存在子菜单，无法删除")
+        raise BusinessException(ErrorCode.MENU_HAS_CHILDREN)
+    # 删除前改名归档，腾出 path 给「删了再建同一路径」，并让 DB 唯一索引可保留
+    menu.path = f"{menu.path}@deleted:{menu.id}"
     menu.is_deleted = True
     await db.flush()
     await db.refresh(menu)

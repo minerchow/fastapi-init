@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from routers import user_router, health_router, article_router, role_router, menu_router
+from utils.response import success_response
 from utils.exception_handlers import register_exception_handlers
 from utils.logger import setup_logging
 
@@ -45,4 +46,4 @@ app.include_router(menu_router)
 
 @app.get("/")
 async def root():
-    return {"msg": "Hello FastAPI Scaffold"}
+    return success_response(message="Hello FastAPI Scaffold")

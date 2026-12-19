@@ -19,9 +19,9 @@ class Menu(Base):
     # path 已是前端使用的稳定标识（菜单项的 key 就是路由路径）。
     name: Mapped[str] = mapped_column(String(50), nullable=False)
 
-    # 前端路由路径字符串。故意不加 DB 唯一约束：软删除会让「删除后重建同一路径」撞库，
-    # 唯一性由 routers/menu.py 预查询（过滤 is_deleted == False）保证。
-    path: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    # 前端路由路径字符串。唯一性由两层保证：删除时改名归档（见 crud/menu.py delete_menu），
+    # 加上 DB 唯一索引拦住并发插入——预查询拦得住串行，拦不住并发。
+    path: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
 
     icon: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 

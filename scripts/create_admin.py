@@ -15,6 +15,7 @@ from config.db_conf import AsyncSessionLocal
 from models.role import user_role, Role
 from models.user import User
 from utils.security import get_hash_password
+from utils.user_snapshot import invalidate_user_snapshot
 
 
 async def create_admin(username: str, password: str):
@@ -29,7 +30,7 @@ async def create_admin(username: str, password: str):
                 print("错误: 不存在未删除的 admin 角色，请先执行 scripts/init_rbac.py")
                 sys.exit(1)
 
-            # 2. 创建或复活用户（username 唯一约束包含软删行）
+            # 2. 创建或复活用户（按 username 全量查找，含软删行）
             result = await db.execute(select(User).where(User.username == username))
             user = result.scalars().one_or_none()
 
@@ -63,6 +64,7 @@ async def create_admin(username: str, password: str):
             else:
                 print(f"已绑定 admin 角色，跳过")
 
+            await invalidate_user_snapshot(user.id)
             await db.commit()
             print("\n完成。该账号登录即拥有全部权限（JWT 只存 user_id，权限实时查库，立即生效）。")
 

@@ -15,7 +15,8 @@ class Article(Base):
     user_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     
-    user: Mapped[Optional["User"]] = relationship("User", foreign_keys="Article.user_id", primaryjoin="Article.user_id == User.id", backref="articles")
+    # 关系加载统一约定：selectin 声明在模型上（见 AGENTS.md），读路径不再叠加 joinedload。
+    user: Mapped[Optional["User"]] = relationship("User", foreign_keys="Article.user_id", primaryjoin="Article.user_id == User.id", backref="articles", lazy="selectin")
     
     @property
     def user_name(self) -> Optional[str]:

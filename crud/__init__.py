@@ -6,6 +6,7 @@ from .article import (
     update_article,
     delete_article,
 )
+from .helpers import apply_updates, paged_query
 
 __all__ = [
     "get_user_by_username",
@@ -16,4 +17,6 @@ __all__ = [
     "create_article",
     "update_article",
     "delete_article",
+    "apply_updates",
+    "paged_query",
 ]

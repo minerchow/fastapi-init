@@ -1,0 +1,272 @@
+2026-12-17 22:12:05,033 INFO sqlalchemy.engine.Engine SELECT DATABASE()
+[32m2026-12-17 22:12:05.033[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT DATABASE()[0m
+2026-12-17 22:12:05,033 INFO sqlalchemy.engine.Engine [raw sql] ()
+[32m2026-12-17 22:12:05.033[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[raw sql] ()[0m
+2026-12-17 22:12:05,035 INFO sqlalchemy.engine.Engine SELECT @@sql_mode
+[32m2026-12-17 22:12:05.035[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT @@sql_mode[0m
+2026-12-17 22:12:05,035 INFO sqlalchemy.engine.Engine [raw sql] ()
+[32m2026-12-17 22:12:05.035[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[raw sql] ()[0m
+2026-12-17 22:12:05,036 INFO sqlalchemy.engine.Engine SELECT @@lower_case_table_names
+[32m2026-12-17 22:12:05.036[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT @@lower_case_table_names[0m
+2026-12-17 22:12:05,037 INFO sqlalchemy.engine.Engine [raw sql] ()
+[32m2026-12-17 22:12:05.037[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[raw sql] ()[0m
+2026-12-17 22:12:05,038 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.038[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,051 INFO sqlalchemy.engine.Engine SELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.username = %s AND user.is_deleted = false
+[32m2026-12-17 22:12:05.051[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.username = %s AND user.is_deleted = false[0m
+2026-12-17 22:12:05,051 INFO sqlalchemy.engine.Engine [generated in 0.00037s] ('smoke_admin',)
+[32m2026-12-17 22:12:05.051[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00037s] ('smoke_admin',)[0m
+2026-12-17 22:12:05,056 INFO sqlalchemy.engine.Engine SELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)
+[32m2026-12-17 22:12:05.056[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)[0m
+2026-12-17 22:12:05,056 INFO sqlalchemy.engine.Engine [generated in 0.00038s] (10,)
+[32m2026-12-17 22:12:05.056[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00038s] (10,)[0m
+2026-12-17 22:12:05,061 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)
+[32m2026-12-17 22:12:05.061[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)[0m
+2026-12-17 22:12:05,061 INFO sqlalchemy.engine.Engine [generated in 0.00038s] (1, 2, 3)
+[32m2026-12-17 22:12:05.061[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00038s] (1, 2, 3)[0m
+U:\work\fastapi-init\.venv\Lib\site-packages\jwt\api_jwt.py:147: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  return self._jws.encode(
+U:\work\fastapi-init\.venv\Lib\site-packages\jwt\api_jwt.py:365: InsecureKeyLengthWarning: The HMAC key is 14 bytes long, which is below the minimum recommended length of 32 bytes for SHA256. See RFC 7518 Section 3.2.
+  decoded = self.decode_complete(
+2026-12-17 22:12:05,310 INFO sqlalchemy.engine.Engine COMMIT
+[32m2026-12-17 22:12:05.310[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mCOMMIT[0m
+2026-12-17 22:12:05,317 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.317[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,318 INFO sqlalchemy.engine.Engine SELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.username = %s AND user.is_deleted = false
+[32m2026-12-17 22:12:05.318[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.username = %s AND user.is_deleted = false[0m
+2026-12-17 22:12:05,318 INFO sqlalchemy.engine.Engine [cached since 0.2674s ago] ('smoke_admin',)
+[32m2026-12-17 22:12:05.318[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.2674s ago] ('smoke_admin',)[0m
+2026-12-17 22:12:05,319 INFO sqlalchemy.engine.Engine SELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)
+[32m2026-12-17 22:12:05.320[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)[0m
+2026-12-17 22:12:05,320 INFO sqlalchemy.engine.Engine [cached since 0.2643s ago] (10,)
+[32m2026-12-17 22:12:05.320[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.2643s ago] (10,)[0m
+2026-12-17 22:12:05,322 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)
+[32m2026-12-17 22:12:05.322[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)[0m
+2026-12-17 22:12:05,322 INFO sqlalchemy.engine.Engine [cached since 0.2609s ago] (1, 2, 3)
+[32m2026-12-17 22:12:05.322[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.2609s ago] (1, 2, 3)[0m
+2026-12-17 22:12:05,324 INFO sqlalchemy.engine.Engine ROLLBACK
+[32m2026-12-17 22:12:05.324[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mROLLBACK[0m
+[32m2026-12-17 22:12:05.325[0m | [33m[1mWARNING [0m | [36mutils.exception[0m:[36mbusiness_exception_handler[0m:[36m30[0m - [33m[1mBusinessException POST /api/users/register code=30002: 用户已存在[0m
+2026-12-17 22:12:05,335 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.335[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,336 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.name = %s AND `role`.is_deleted = false
+[32m2026-12-17 22:12:05.336[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.name = %s AND `role`.is_deleted = false[0m
+2026-12-17 22:12:05,336 INFO sqlalchemy.engine.Engine [generated in 0.00027s] ('tmp_dup_role',)
+[32m2026-12-17 22:12:05.336[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00027s] ('tmp_dup_role',)[0m
+2026-12-17 22:12:05,339 INFO sqlalchemy.engine.Engine INSERT INTO `role` (name, description, is_deleted, created_at, updated_at) VALUES (%s, %s, %s, %s, %s)
+[32m2026-12-17 22:12:05.339[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mINSERT INTO `role` (name, description, is_deleted, created_at, updated_at) VALUES (%s, %s, %s, %s, %s)[0m
+2026-12-17 22:12:05,339 INFO sqlalchemy.engine.Engine [generated in 0.00037s] ('tmp_dup_role', None, 0, datetime.datetime(2026, 12, 17, 14, 12, 5, 339312, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 12, 17, 14, 12, 5, 339316, tzinfo=datetime.timezone.utc))
+[32m2026-12-17 22:12:05.339[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00037s] ('tmp_dup_role', None, 0, datetime.datetime(2026, 12, 17, 14, 12, 5, 339312, tzinfo=datetime.timezone.utc), datetime.datetime(2026, 12, 17, 14, 12, 5, 339316, tzinfo=datetime.timezone.utc))[0m
+2026-12-17 22:12:05,343 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s
+[32m2026-12-17 22:12:05.343[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s[0m
+2026-12-17 22:12:05,343 INFO sqlalchemy.engine.Engine [generated in 0.00032s] (4,)
+[32m2026-12-17 22:12:05.343[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00032s] (4,)[0m
+2026-12-17 22:12:05,347 INFO sqlalchemy.engine.Engine SELECT permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM permission, role_permission 
+WHERE %s = role_permission.role_id AND permission.id = role_permission.permission_id AND permission.is_deleted = false
+[32m2026-12-17 22:12:05.347[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM permission, role_permission 
+WHERE %s = role_permission.role_id AND permission.id = role_permission.permission_id AND permission.is_deleted = false[0m
+2026-12-17 22:12:05,347 INFO sqlalchemy.engine.Engine [generated in 0.00034s] (4,)
+[32m2026-12-17 22:12:05.347[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00034s] (4,)[0m
+2026-12-17 22:12:05,349 INFO sqlalchemy.engine.Engine COMMIT
+[32m2026-12-17 22:12:05.349[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mCOMMIT[0m
+2026-12-17 22:12:05,358 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.358[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,358 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.name = %s AND `role`.is_deleted = false
+[32m2026-12-17 22:12:05.359[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.name = %s AND `role`.is_deleted = false[0m
+2026-12-17 22:12:05,359 INFO sqlalchemy.engine.Engine [cached since 0.02276s ago] ('tmp_dup_role',)
+[32m2026-12-17 22:12:05.359[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.02276s ago] ('tmp_dup_role',)[0m
+2026-12-17 22:12:05,361 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)
+[32m2026-12-17 22:12:05.361[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)[0m
+2026-12-17 22:12:05,362 INFO sqlalchemy.engine.Engine [generated in 0.00038s] (4,)
+[32m2026-12-17 22:12:05.362[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00038s] (4,)[0m
+2026-12-17 22:12:05,363 INFO sqlalchemy.engine.Engine ROLLBACK
+[32m2026-12-17 22:12:05.363[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mROLLBACK[0m
+[32m2026-12-17 22:12:05.364[0m | [33m[1mWARNING [0m | [36mutils.exception[0m:[36mbusiness_exception_handler[0m:[36m30[0m - [33m[1mBusinessException POST /api/roles code=40005: 角色名已存在[0m
+2026-12-17 22:12:05,380 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.380[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,381 INFO sqlalchemy.engine.Engine SELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.id = %s AND user.is_deleted = false
+[32m2026-12-17 22:12:05.381[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user.id, user.username, user.password, user.nickname, user.avatar, user.is_deleted, user.created_at, user.updated_at 
+FROM user 
+WHERE user.id = %s AND user.is_deleted = false[0m
+2026-12-17 22:12:05,381 INFO sqlalchemy.engine.Engine [generated in 0.00024s] (10,)
+[32m2026-12-17 22:12:05.381[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00024s] (10,)[0m
+2026-12-17 22:12:05,383 INFO sqlalchemy.engine.Engine SELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)
+[32m2026-12-17 22:12:05.383[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user_1.id AS user_1_id, `role`.id AS role_id, `role`.name AS role_name, `role`.description AS role_description, `role`.is_deleted AS role_is_deleted, `role`.created_at AS role_created_at, `role`.updated_at AS role_updated_at 
+FROM user AS user_1 INNER JOIN user_role AS user_role_1 ON user_1.id = user_role_1.user_id INNER JOIN `role` ON `role`.id = user_role_1.role_id AND `role`.is_deleted = false 
+WHERE user_1.id IN (%s)[0m
+2026-12-17 22:12:05,383 INFO sqlalchemy.engine.Engine [cached since 0.3274s ago] (10,)
+[32m2026-12-17 22:12:05.383[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.3274s ago] (10,)[0m
+2026-12-17 22:12:05,385 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)
+[32m2026-12-17 22:12:05.385[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s)[0m
+2026-12-17 22:12:05,385 INFO sqlalchemy.engine.Engine [cached since 0.3243s ago] (1, 2, 3)
+[32m2026-12-17 22:12:05.385[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.3243s ago] (1, 2, 3)[0m
+2026-12-17 22:12:05,388 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id IN (%s) AND `role`.is_deleted = false
+[32m2026-12-17 22:12:05.388[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id IN (%s) AND `role`.is_deleted = false[0m
+2026-12-17 22:12:05,389 INFO sqlalchemy.engine.Engine [generated in 0.00035s] (99999,)
+[32m2026-12-17 22:12:05.389[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00035s] (99999,)[0m
+2026-12-17 22:12:05,390 INFO sqlalchemy.engine.Engine ROLLBACK
+[32m2026-12-17 22:12:05.390[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mROLLBACK[0m
+[32m2026-12-17 22:12:05.391[0m | [33m[1mWARNING [0m | [36mutils.exception[0m:[36mbusiness_exception_handler[0m:[36m30[0m - [33m[1mBusinessException PUT /api/users/10/roles code=10001: 以下角色不存在: [99999][0m
+2026-12-17 22:12:05,401 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.401[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,401 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.is_deleted = false ORDER BY `role`.created_at DESC
+[32m2026-12-17 22:12:05.402[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.is_deleted = false ORDER BY `role`.created_at DESC[0m
+2026-12-17 22:12:05,402 INFO sqlalchemy.engine.Engine [generated in 0.00028s] ()
+[32m2026-12-17 22:12:05.402[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00028s] ()[0m
+2026-12-17 22:12:05,404 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s, %s)
+[32m2026-12-17 22:12:05.404[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s, %s, %s, %s)[0m
+2026-12-17 22:12:05,404 INFO sqlalchemy.engine.Engine [cached since 0.04283s ago] (4, 2, 3, 1)
+[32m2026-12-17 22:12:05.404[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.04283s ago] (4, 2, 3, 1)[0m
+2026-12-17 22:12:05,408 INFO sqlalchemy.engine.Engine ROLLBACK
+[32m2026-12-17 22:12:05.408[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mROLLBACK[0m
+2026-12-17 22:12:05,416 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.416[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,417 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s AND `role`.is_deleted = false
+[32m2026-12-17 22:12:05.417[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s AND `role`.is_deleted = false[0m
+2026-12-17 22:12:05,417 INFO sqlalchemy.engine.Engine [generated in 0.00026s] (1,)
+[32m2026-12-17 22:12:05.417[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00026s] (1,)[0m
+2026-12-17 22:12:05,418 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)
+[32m2026-12-17 22:12:05.419[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)[0m
+2026-12-17 22:12:05,419 INFO sqlalchemy.engine.Engine [cached since 0.05754s ago] (1,)
+[32m2026-12-17 22:12:05.419[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.05754s ago] (1,)[0m
+2026-12-17 22:12:05,422 INFO sqlalchemy.engine.Engine SELECT count(user_role.user_id) AS count_1 
+FROM user_role 
+WHERE user_role.role_id = %s
+[32m2026-12-17 22:12:05.422[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT count(user_role.user_id) AS count_1 
+FROM user_role 
+WHERE user_role.role_id = %s[0m
+2026-12-17 22:12:05,422 INFO sqlalchemy.engine.Engine [generated in 0.00030s] (1,)
+[32m2026-12-17 22:12:05.422[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00030s] (1,)[0m
+2026-12-17 22:12:05,423 INFO sqlalchemy.engine.Engine ROLLBACK
+[32m2026-12-17 22:12:05.423[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mROLLBACK[0m
+[32m2026-12-17 22:12:05.424[0m | [33m[1mWARNING [0m | [36mutils.exception[0m:[36mbusiness_exception_handler[0m:[36m30[0m - [33m[1mBusinessException DELETE /api/roles/1 code=40008: 角色仍被用户使用，无法删除[0m
+2026-12-17 22:12:05,431 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+[32m2026-12-17 22:12:05.431[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mBEGIN (implicit)[0m
+2026-12-17 22:12:05,432 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s AND `role`.is_deleted = false
+[32m2026-12-17 22:12:05.432[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s AND `role`.is_deleted = false[0m
+2026-12-17 22:12:05,432 INFO sqlalchemy.engine.Engine [cached since 0.01512s ago] (4,)
+[32m2026-12-17 22:12:05.432[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.01512s ago] (4,)[0m
+2026-12-17 22:12:05,437 INFO sqlalchemy.engine.Engine SELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)
+[32m2026-12-17 22:12:05.437[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT role_1.id AS role_1_id, permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM `role` AS role_1 INNER JOIN role_permission AS role_permission_1 ON role_1.id = role_permission_1.role_id INNER JOIN permission ON permission.id = role_permission_1.permission_id AND permission.is_deleted = false 
+WHERE role_1.id IN (%s)[0m
+2026-12-17 22:12:05,437 INFO sqlalchemy.engine.Engine [cached since 0.0761s ago] (4,)
+[32m2026-12-17 22:12:05.437[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.0761s ago] (4,)[0m
+2026-12-17 22:12:05,439 INFO sqlalchemy.engine.Engine SELECT count(user_role.user_id) AS count_1 
+FROM user_role 
+WHERE user_role.role_id = %s
+[32m2026-12-17 22:12:05.439[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT count(user_role.user_id) AS count_1 
+FROM user_role 
+WHERE user_role.role_id = %s[0m
+2026-12-17 22:12:05,439 INFO sqlalchemy.engine.Engine [cached since 0.01792s ago] (4,)
+[32m2026-12-17 22:12:05.439[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.01792s ago] (4,)[0m
+2026-12-17 22:12:05,441 INFO sqlalchemy.engine.Engine DELETE FROM role_permission WHERE role_permission.role_id = %s
+[32m2026-12-17 22:12:05.441[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mDELETE FROM role_permission WHERE role_permission.role_id = %s[0m
+2026-12-17 22:12:05,442 INFO sqlalchemy.engine.Engine [generated in 0.00029s] (4,)
+[32m2026-12-17 22:12:05.442[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00029s] (4,)[0m
+2026-12-17 22:12:05,444 INFO sqlalchemy.engine.Engine UPDATE `role` SET is_deleted=%s, updated_at=%s WHERE `role`.id = %s
+[32m2026-12-17 22:12:05.444[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mUPDATE `role` SET is_deleted=%s, updated_at=%s WHERE `role`.id = %s[0m
+2026-12-17 22:12:05,444 INFO sqlalchemy.engine.Engine [generated in 0.00033s] (1, datetime.datetime(2026, 12, 17, 14, 12, 5, 444478, tzinfo=datetime.timezone.utc), 4)
+[32m2026-12-17 22:12:05.444[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00033s] (1, datetime.datetime(2026, 12, 17, 14, 12, 5, 444478, tzinfo=datetime.timezone.utc), 4)[0m
+2026-12-17 22:12:05,447 INFO sqlalchemy.engine.Engine SELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s
+[32m2026-12-17 22:12:05.447[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT `role`.id, `role`.name, `role`.description, `role`.is_deleted, `role`.created_at, `role`.updated_at 
+FROM `role` 
+WHERE `role`.id = %s[0m
+2026-12-17 22:12:05,447 INFO sqlalchemy.engine.Engine [cached since 0.104s ago] (4,)
+[32m2026-12-17 22:12:05.447[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.104s ago] (4,)[0m
+2026-12-17 22:12:05,448 INFO sqlalchemy.engine.Engine SELECT permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM permission, role_permission 
+WHERE %s = role_permission.role_id AND permission.id = role_permission.permission_id AND permission.is_deleted = false
+[32m2026-12-17 22:12:05.448[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT permission.id AS permission_id, permission.code AS permission_code, permission.name AS permission_name, permission.description AS permission_description, permission.is_deleted AS permission_is_deleted, permission.created_at AS permission_created_at, permission.updated_at AS permission_updated_at 
+FROM permission, role_permission 
+WHERE %s = role_permission.role_id AND permission.id = role_permission.permission_id AND permission.is_deleted = false[0m
+2026-12-17 22:12:05,448 INFO sqlalchemy.engine.Engine [cached since 0.1018s ago] (4,)
+[32m2026-12-17 22:12:05.448[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[cached since 0.1018s ago] (4,)[0m
+2026-12-17 22:12:05,450 INFO sqlalchemy.engine.Engine SELECT user_role.user_id 
+FROM user_role 
+WHERE user_role.role_id = %s
+[32m2026-12-17 22:12:05.450[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mSELECT user_role.user_id 
+FROM user_role 
+WHERE user_role.role_id = %s[0m
+2026-12-17 22:12:05,450 INFO sqlalchemy.engine.Engine [generated in 0.00029s] (4,)
+[32m2026-12-17 22:12:05.450[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1m[generated in 0.00029s] (4,)[0m
+2026-12-17 22:12:05,451 INFO sqlalchemy.engine.Engine COMMIT
+[32m2026-12-17 22:12:05.451[0m | [1mINFO    [0m | [36msqlalchemy.log[0m:[36mlog[0m:[36m210[0m - [1mCOMMIT[0m

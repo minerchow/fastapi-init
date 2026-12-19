@@ -6,6 +6,7 @@ from typing import Optional, Dict, Any
 import anyio
 import jwt
 from fastapi import Header, Depends, HTTPException
+from redis.exceptions import ResponseError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_conf import get_db
@@ -77,29 +78,46 @@ async def create_tokens(user_id: int) -> Dict[str, Any]:
 
 # ── Redis 黑名单 / 会话管理 ──────────────────────────────────────────
 #
-# Key 设计（统一用字符串类型，避免 SET/STRING 混用导致 WRONGTYPE）：
-#   token:blacklist:{user_id}            -> 已撤销的 jti 列表（逗号分隔字符串）
+# Redis 故障策略（统一约定，见 AGENTS.md「鉴权」）：
+#   - 认证凭证（黑名单 / active jti）：fail-closed —— 抛 503 拒绝请求。
+#     凭证校验是安全边界，Redis 不可用时放行等于撤销/轮换机制全部失效。
+#   - 限流（utils/rate_limit.py）与缓存（config/cache_config.py）：fail-open 放行。
+#
+# Key 设计（黑名单用 SET 类型，O(1) 查询且避免读-改-写的并发覆盖）：
+#   token:blacklist:{user_id}            -> SET，已撤销的 jti 集合
 #   token:active_access:{user_id}        -> 当前有效 access jti（单个字符串）
 #   token:active_refresh:{user_id}       -> 当前有效 refresh jti（单个字符串）
 #
-# 刷新时：旧 refresh jti + 旧 access jti 全部写入 blacklist，再写入新的 active 值。
+# 刷新时：旧 refresh jti + 旧 access jti 全部 SADD 进黑名单，再写入新的 active 值。
+# 黑名单统一按 REFRESH_TOKEN_EXPIRE 窗口过期（超过窗口的 token 本身也已过期）。
+#
+# 兼容说明：黑名单曾是「逗号分隔字符串」。旧格式残留的 key 会让 SADD 报
+# WRONGTYPE，此时删除该 key 重建（旧 jti 至少已闲置一个刷新窗口，风险可忽略）。
 
 TOKEN_BLACKLIST_PREFIX = "token:blacklist"
 TOKEN_ACTIVE_ACCESS_PREFIX = "token:active_access"
 TOKEN_ACTIVE_REFRESH_PREFIX = "token:active_refresh"
 
+_BLACKLIST_TTL = int(REFRESH_TOKEN_EXPIRE.total_seconds())
+
 
 async def _add_to_blacklist(user_id: int, *jti_list: Optional[str]) -> None:
-    """把若干 jti 追加到黑名单（逗号分隔字符串）。Redis 故障时抛 503（fail-closed）。"""
+    """把若干 jti 加入黑名单 SET。Redis 故障时抛 503（fail-closed）。"""
     from config.cache_config import redis_client
     jti_list = [j for j in jti_list if j]
     if not jti_list:
         return
     key = f"{TOKEN_BLACKLIST_PREFIX}:{user_id}"
     try:
-        existing = await redis_client.get(key)
-        parts = ([existing] if existing else []) + jti_list
-        await redis_client.setex(key, int(REFRESH_TOKEN_EXPIRE.total_seconds()), ",".join(parts))
+        try:
+            await redis_client.sadd(key, *jti_list)
+        except ResponseError as e:
+            if "WRONGTYPE" not in str(e):
+                raise
+            # 旧格式（逗号分隔字符串）残留：删除重建
+            await redis_client.delete(key)
+            await redis_client.sadd(key, *jti_list)
+        await redis_client.expire(key, _BLACKLIST_TTL)
     except Exception:
         logger.exception("黑名单写入失败 user_id=%s", user_id)
         raise HTTPException(status_code=503, detail="认证服务暂时不可用，请稍后重试")
@@ -111,10 +129,13 @@ async def _in_blacklist(user_id: int, jti: Optional[str]) -> bool:
     from config.cache_config import redis_client
     key = f"{TOKEN_BLACKLIST_PREFIX}:{user_id}"
     try:
-        val = await redis_client.get(key)
-        if not val:
+        try:
+            return bool(await redis_client.sismember(key, jti))
+        except ResponseError as e:
+            if "WRONGTYPE" not in str(e):
+                raise
+            # 旧格式残留：当黑名单为空处理，等待写入方重建
             return False
-        return jti in val.split(",")
     except Exception:
         logger.exception("黑名单查询失败 user_id=%s", user_id)
         raise HTTPException(status_code=503, detail="认证服务暂时不可用，请稍后重试")
@@ -253,10 +274,24 @@ async def get_current_user(
     user_id = _resolve_user_id(payload)
     await check_token_valid(user_id, payload)
 
-    user = await get_user_by_id(db, user_id)
+    user = await _load_user(db, user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
 
+    return user
+
+
+async def _load_user(db: AsyncSession, user_id: int):
+    """鉴权热路径的用户加载：先读 Redis 快照，未命中回源 DB 并回填缓存。"""
+    from crud.user import get_user_by_id
+    from utils.user_snapshot import get_cached_user, cache_user
+
+    user = await get_cached_user(user_id)
+    if user is not None:
+        return user
+    user = await get_user_by_id(db, user_id)
+    if user is not None:
+        await cache_user(user)
     return user
 
 
@@ -271,7 +306,7 @@ async def verify_refresh_token(token: str, db: AsyncSession) -> Any:
     user_id = _resolve_user_id(payload)
     await check_token_valid(user_id, payload)
 
-    user = await get_user_by_id(db, user_id)
+    user = await _load_user(db, user_id)
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
 

@@ -2,7 +2,7 @@ import math
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config.db_conf import get_db
+from config.db_conf import get_db, get_read_db
 from models.user import User
 from schemas.role import RoleCreate, RoleUpdate, RoleResponse, RoleListResponse
 from schemas.permission import PermissionCreate, PermissionUpdate, PermissionResponse, PermissionListResponse
@@ -13,6 +13,8 @@ from crud.role import (
     create_permission, update_permission, delete_permission,
 )
 from utils.response import success_response
+from utils.business_exception import BusinessException
+from utils.error_codes import ErrorCode
 from utils.permissions import (
     require_permission,
     ROLE_READ, ROLE_CREATE, ROLE_UPDATE, ROLE_DELETE,
@@ -27,7 +29,7 @@ router = APIRouter(prefix="/api", tags=["rbac"])
 async def list_roles(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     roles, total = await get_roles(db, page, page_size)
@@ -43,7 +45,7 @@ async def list_roles(
 
 @router.get("/roles/all")
 async def list_all_roles(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     roles = await get_all_roles(db)
@@ -56,7 +58,7 @@ async def list_all_roles(
 @router.get("/roles/{role_id}")
 async def get_role_detail(
     role_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     role = await get_role_by_id(db, role_id)
@@ -76,7 +78,7 @@ async def create_new_role(
 ):
     existing = await get_role_by_name(db, role_data.name)
     if existing:
-        raise HTTPException(status_code=400, detail="角色名已存在")
+        raise BusinessException(ErrorCode.ROLE_ALREADY_EXISTS)
     role = await create_role(db, role_data)
     return success_response(
         message="创建角色成功",
@@ -97,7 +99,7 @@ async def update_existing_role(
     if role_data.name and role_data.name != role.name:
         existing = await get_role_by_name(db, role_data.name)
         if existing:
-            raise HTTPException(status_code=400, detail="角色名已存在")
+            raise BusinessException(ErrorCode.ROLE_ALREADY_EXISTS)
     updated_role = await update_role(db, role, role_data)
     return success_response(
         message="更新角色成功",
@@ -127,7 +129,7 @@ async def delete_existing_role(
 async def list_permissions(
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量"),
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     permissions, total = await get_permissions(db, page, page_size)
@@ -143,7 +145,7 @@ async def list_permissions(
 
 @router.get("/permissions/all")
 async def list_all_permissions(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     permissions = await get_all_permissions(db)
@@ -156,7 +158,7 @@ async def list_all_permissions(
 @router.get("/permissions/{permission_id}")
 async def get_permission_detail(
     permission_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
     permission = await get_permission_by_id(db, permission_id)
@@ -176,7 +178,7 @@ async def create_new_permission(
 ):
     existing = await get_permission_by_code(db, permission_data.code)
     if existing:
-        raise HTTPException(status_code=400, detail="权限编码已存在")
+        raise BusinessException(ErrorCode.PERMISSION_ALREADY_EXISTS)
     permission = await create_permission(db, permission_data)
     return success_response(
         message="创建权限成功",
@@ -197,7 +199,7 @@ async def update_existing_permission(
     if permission_data.code and permission_data.code != permission.code:
         existing = await get_permission_by_code(db, permission_data.code)
         if existing:
-            raise HTTPException(status_code=400, detail="权限编码已存在")
+            raise BusinessException(ErrorCode.PERMISSION_ALREADY_EXISTS)
     updated_permission = await update_permission(db, permission, permission_data)
     return success_response(
         message="更新权限成功",

@@ -62,3 +62,15 @@ async def get_db():
             raise
         finally:
             await session.close()
+
+
+async def get_read_db():
+    """只读会话：不提交、不写事务。纯查询端点用它，可避免写事务开销并便于接只读副本。
+
+    注意：只能用于确实只读的端点（查询后不 flush/写数据），写路径仍必须用 get_db。
+    """
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        finally:
+            await session.close()

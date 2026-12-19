@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config.db_conf import get_db
+from config.db_conf import get_db, get_read_db
 from models.user import User
 from schemas.menu import MenuCreate, MenuUpdate, MenuResponse
 from crud.menu import (
@@ -9,6 +9,8 @@ from crud.menu import (
     get_full_menu_tree, get_user_nav_tree,
 )
 from utils.response import success_response
+from utils.business_exception import BusinessException
+from utils.error_codes import ErrorCode
 from utils.auth import get_current_user
 from utils.permissions import (
     require_permission, MENU_READ, MENU_CREATE, MENU_UPDATE, MENU_DELETE,
@@ -23,7 +25,7 @@ router = APIRouter(prefix="/api/menus", tags=["menus"])
 
 @router.get("/nav")
 async def get_my_menus(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(get_current_user),
 ):
     """当前用户可见的菜单树。
@@ -43,7 +45,7 @@ async def get_my_menus(
 
 @router.get("/tree")
 async def list_menu_tree(
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(MENU_READ))
 ):
     """管理端全量树，不分页（菜单是配置表，参照 /api/roles/all），含被隐藏的菜单。"""
@@ -57,7 +59,7 @@ async def list_menu_tree(
 @router.get("/{menu_id}")
 async def get_menu_detail(
     menu_id: int,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(MENU_READ))
 ):
     menu = await get_menu_by_id(db, menu_id)
@@ -79,7 +81,7 @@ async def create_new_menu(
     # 唯一性靠这里过滤 is_deleted == False 的预查询保证。
     existing = await get_menu_by_path(db, menu_data.path)
     if existing:
-        raise HTTPException(status_code=400, detail="菜单路径已存在")
+        raise BusinessException(ErrorCode.DATA_CONFLICT, message="菜单路径已存在")
     menu = await create_menu(db, menu_data)
     return success_response(
         message="创建菜单成功",
@@ -101,7 +103,7 @@ async def update_existing_menu(
     if menu_data.path and menu_data.path != menu.path:
         existing = await get_menu_by_path(db, menu_data.path)
         if existing:
-            raise HTTPException(status_code=400, detail="菜单路径已存在")
+            raise BusinessException(ErrorCode.DATA_CONFLICT, message="菜单路径已存在")
     updated_menu = await update_menu(db, menu, menu_data)
     return success_response(
         message="更新菜单成功",

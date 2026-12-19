@@ -1,7 +1,13 @@
 import os
 import json
+import logging
 from typing import Any
 from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
+
+# Redis 故障策略：缓存一律 fail-open（异常吞掉、返回 None/False 放行回源）。
+# 认证凭证类操作必须 fail-closed，见 utils/auth.py 与 AGENTS.md「鉴权」。
 
 # 根据 APP_ENV 加载对应的 .env 文件
 app_env = os.getenv("APP_ENV", "development")
@@ -51,7 +57,7 @@ async def get_cache(key: str):
     try:
         return await redis_client.get(key)
     except Exception as e:
-        print(f"获取缓存失败：{e}")
+        logger.exception("获取缓存失败 key=%s", key)
         return None
 
 
@@ -62,7 +68,7 @@ async def get_json_cache(key: str):
             return json.loads(data)
         return None
     except Exception as e:
-        print(f"获取 JSON 缓存失败：{e}")
+        logger.exception("获取 JSON 缓存失败 key=%s", key)
         return None
 
 
@@ -73,7 +79,7 @@ async def set_cache(key: str, value: Any, expire: int = 3600):
         await redis_client.setex(key, expire, value)
         return True
     except Exception as e:
-        print(f"设置缓存失败：{e}")
+        logger.exception("设置缓存失败 key=%s", key)
         return False
 
 
@@ -82,5 +88,5 @@ async def delete_cache(key: str):
         await redis_client.delete(key)
         return True
     except Exception as e:
-        print(f"删除缓存失败：{e}")
+        logger.exception("删除缓存失败 key=%s", key)
         return False

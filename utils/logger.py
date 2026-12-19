@@ -61,37 +61,42 @@ def setup_logging() -> None:
         # 生产环境 JSON 结构化输出
         logger.add(sys.stderr, level=level, serialize=True, backtrace=False, diagnose=False)
 
-    LOG_DIR.mkdir(exist_ok=True)
+    # ── 文件 sink：仅非 development 环境 ──
+    # 开发环境用 uvicorn --reload，父子两个进程都会执行 setup_logging 并持有同一个
+    # app.log；Windows 不允许重命名被打开的文件，每日轮转(os.rename)必然 WinError 32。
+    # 因此开发环境只保留控制台 sink，文件日志交给生产/测试环境。
+    if app_env != "development":
+        LOG_DIR.mkdir(exist_ok=True)
 
-    # ── 全量文件：每日轮转 ──
-    logger.add(
-        LOG_DIR / "app.log",
-        level=level,
-        rotation="00:00",
-        retention="30 days",
-        compression="zip",
-        encoding="utf-8",
-        enqueue=True,
-        format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
-               "{name}:{function}:{line} - {message}",
-        backtrace=True,
-        diagnose=False,
-    )
+        # ── 全量文件：每日轮转 ──
+        logger.add(
+            LOG_DIR / "app.log",
+            level=level,
+            rotation="00:00",
+            retention="30 days",
+            compression="zip",
+            encoding="utf-8",
+            enqueue=True,
+            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
+                   "{name}:{function}:{line} - {message}",
+            backtrace=True,
+            diagnose=False,
+        )
 
-    # ── 错误文件：仅 ERROR 及以上 ──
-    logger.add(
-        LOG_DIR / "error.log",
-        level="ERROR",
-        rotation="00:00",
-        retention="30 days",
-        compression="zip",
-        encoding="utf-8",
-        enqueue=True,
-        format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
-               "{name}:{function}:{line} - {message}",
-        backtrace=True,
-        diagnose=False,
-    )
+        # ── 错误文件：仅 ERROR 及以上 ──
+        logger.add(
+            LOG_DIR / "error.log",
+            level="ERROR",
+            rotation="00:00",
+            retention="30 days",
+            compression="zip",
+            encoding="utf-8",
+            enqueue=True,
+            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
+                   "{name}:{function}:{line} - {message}",
+            backtrace=True,
+            diagnose=False,
+        )
 
     # ── 拦截标准 logging（含 uvicorn / sqlalchemy 等） ──
     intercept = InterceptHandler()

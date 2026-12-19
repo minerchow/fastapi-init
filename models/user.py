@@ -12,7 +12,9 @@ class User(Base):
     __tablename__ = 'user'
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+    # 不加 DB 唯一约束：软删除会让「删除后重建同名用户」撞唯一索引，
+    # 唯一性由 routers/user.py 预查询（过滤 is_deleted == False）保证。
+    username: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
     password: Mapped[str] = mapped_column(String(255), nullable=False)
     nickname: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     avatar: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -20,6 +22,7 @@ class User(Base):
 
     # 多对多：用户-角色。secondaryjoin 过滤软删除角色，防止已删角色继续授予权限。
     # 注：整体替换 roles 时，已软删角色残留的 user_role 旧行不会被清理，但被过滤条件遮蔽，无权限影响。
+    # 关系加载策略统一约定：selectin 声明在模型上，读路径不再叠加 joinedload（见 AGENTS.md）。
     roles: Mapped[List["Role"]] = relationship(
         "Role",
         secondary=user_role,
