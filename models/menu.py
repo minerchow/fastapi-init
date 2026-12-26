@@ -34,7 +34,5 @@ class Menu(Base):
     # 可见性绑定的权限：持有该权限才可见，NULL = 所有登录用户可见。无 DB 外键。
     permission_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
 
-    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-
     def __repr__(self):
         return f"<Menu(id={self.id}, path='{self.path}', name='{self.name}')>"

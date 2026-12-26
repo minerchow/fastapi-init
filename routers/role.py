@@ -1,5 +1,4 @@
-import math
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_conf import get_db, get_read_db
@@ -17,7 +16,7 @@ from utils.business_exception import BusinessException
 from utils.error_codes import ErrorCode
 from utils.permissions import (
     require_permission,
-    ROLE_READ, ROLE_CREATE, ROLE_UPDATE, ROLE_DELETE,
+    ROLE_READ, ROLE_CREATE, ROLE_UPDATE, ROLE_DELETE, PRESET_ROLE_NAMES,
 )
 
 router = APIRouter(prefix="/api", tags=["rbac"])
@@ -32,13 +31,13 @@ async def list_roles(
     db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
-    roles, total = await get_roles(db, page, page_size)
-    total_pages = math.ceil(total / page_size) if total > 0 else 1
+    result = await get_roles(db, page, page_size)
     return success_response(
         message="获取角色列表成功",
         data=RoleListResponse(
-            items=[RoleResponse.model_validate(r) for r in roles],
-            total=total, page=page, page_size=page_size, total_pages=total_pages,
+            items=[RoleResponse.model_validate(r) for r in result.items],
+            total=result.total, page=result.page, page_size=result.page_size,
+            total_pages=result.total_pages,
         ).model_dump(),
     )
 
@@ -96,6 +95,10 @@ async def update_existing_role(
     role = await get_role_by_id(db, role_id)
     if not role:
         raise HTTPException(status_code=404, detail="角色不存在")
+    if role.name in PRESET_ROLE_NAMES:
+        raise BusinessException(
+            ErrorCode.OPERATION_NOT_ALLOWED, message="预置角色禁止修改"
+        )
     if role_data.name and role_data.name != role.name:
         existing = await get_role_by_name(db, role_data.name)
         if existing:
@@ -116,6 +119,10 @@ async def delete_existing_role(
     role = await get_role_by_id(db, role_id)
     if not role:
         raise HTTPException(status_code=404, detail="角色不存在")
+    if role.name in PRESET_ROLE_NAMES:
+        raise BusinessException(
+            ErrorCode.OPERATION_NOT_ALLOWED, message="预置角色禁止删除"
+        )
     deleted_role = await delete_role(db, role)
     return success_response(
         message="删除角色成功",
@@ -132,13 +139,13 @@ async def list_permissions(
     db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ROLE_READ)),
 ):
-    permissions, total = await get_permissions(db, page, page_size)
-    total_pages = math.ceil(total / page_size) if total > 0 else 1
+    result = await get_permissions(db, page, page_size)
     return success_response(
         message="获取权限列表成功",
         data=PermissionListResponse(
-            items=[PermissionResponse.model_validate(p) for p in permissions],
-            total=total, page=page, page_size=page_size, total_pages=total_pages,
+            items=[PermissionResponse.model_validate(p) for p in result.items],
+            total=result.total, page=result.page, page_size=result.page_size,
+            total_pages=result.total_pages,
         ).model_dump(),
     )
 
@@ -196,10 +203,10 @@ async def update_existing_permission(
     permission = await get_permission_by_id(db, permission_id)
     if not permission:
         raise HTTPException(status_code=404, detail="权限不存在")
-    if permission_data.code and permission_data.code != permission.code:
-        existing = await get_permission_by_code(db, permission_data.code)
-        if existing:
-            raise BusinessException(ErrorCode.PERMISSION_ALREADY_EXISTS)
+    if permission_data.code is not None and permission_data.code != permission.code:
+        raise BusinessException(
+            ErrorCode.OPERATION_NOT_ALLOWED, message="权限编码创建后不可修改"
+        )
     updated_permission = await update_permission(db, permission, permission_data)
     return success_response(
         message="更新权限成功",

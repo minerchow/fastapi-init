@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Optional, List
 
 from sqlalchemy import Integer, String, Boolean
@@ -12,13 +11,16 @@ class User(Base):
     __tablename__ = 'user'
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    # 不加 DB 唯一约束：软删除会让「删除后重建同名用户」撞唯一索引，
-    # 唯一性由 routers/user.py 预查询（过滤 is_deleted == False）保证。
-    username: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    # 唯一性由 DB 唯一索引保证；软删时改名为 {username}@deleted:{id} 归档腾出用户名
+    # （见 crud/user.py soft_delete_user），与 menu.path / role.name 一致。
+    # 列宽留余量容纳归档后缀（输入长度由 schemas 限制为 50）。
+    username: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     password: Mapped[str] = mapped_column(String(255), nullable=False)
     nickname: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     avatar: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
-    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 令牌版本号：改角色/删用户/刷新 token 时自增，使已签发 token 立即失效且不依赖 Redis
+    token_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="1")
 
     # 多对多：用户-角色。secondaryjoin 过滤软删除角色，防止已删角色继续授予权限。
     # 注：整体替换 roles 时，已软删角色残留的 user_role 旧行不会被清理，但被过滤条件遮蔽，无权限影响。

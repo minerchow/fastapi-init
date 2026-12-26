@@ -69,57 +69,81 @@ ROLES = [
 ]
 
 
+async def _find_or_revive_permission(db, code: str, data: dict) -> Permission:
+    """按 code 查找（含软删归档名 {code}@deleted:{id}），命中软删行则复活并还原编码。"""
+    archived = f"{code}@deleted:"
+    all_perms = (await db.execute(select(Permission))).scalars().all()
+    existing = next((p for p in all_perms if p.code == code or p.code.startswith(archived)), None)
+    if existing:
+        if existing.is_deleted:
+            existing.is_deleted = False
+            existing.code = code
+            existing.name = data["name"]
+            existing.description = data["description"]
+            await db.flush()
+            print(f"  复活权限: {code}")
+        else:
+            print(f"  权限已存在: {code}")
+        return existing
+    perm = Permission(**data)
+    db.add(perm)
+    await db.flush()
+    print(f"  创建权限: {code} - {data['name']}")
+    return perm
+
+
+async def _find_or_revive_role(db, name: str, data: dict) -> Role:
+    """按 name 查找（含软删归档名），命中软删行则复活并还原名字。"""
+    archived = f"{name}@deleted:"
+    all_roles = (await db.execute(select(Role))).scalars().all()
+    existing = next((r for r in all_roles if r.name == name or r.name.startswith(archived)), None)
+    if existing:
+        if existing.is_deleted:
+            existing.is_deleted = False
+            existing.name = name
+            existing.description = data["description"]
+            await db.flush()
+            print(f"  复活角色: {name}")
+        else:
+            print(f"  角色已存在: {name} (id={existing.id})")
+        return existing
+    role = Role(name=name, description=data["description"])
+    db.add(role)
+    await db.flush()
+    print(f"  创建角色: {name} - {data['description']} (id={role.id})")
+    return role
+
+
 async def init_rbac():
     async with AsyncSessionLocal() as db:
         try:
-            # 1. 初始化权限
+            # 1. 初始化权限（按 code 查含软删行并复活）
             print("正在初始化权限...")
             permission_map = {}  # code -> id
 
             for perm_data in PERMISSIONS:
-                query = select(Permission).where(Permission.code == perm_data["code"])
-                result = await db.execute(query)
-                existing = result.scalars().one_or_none()
+                perm = await _find_or_revive_permission(db, perm_data["code"], perm_data)
+                permission_map[perm_data["code"]] = perm.id
 
-                if existing:
-                    permission_map[perm_data["code"]] = existing.id
-                    print(f"  权限已存在: {perm_data['code']}")
-                else:
-                    perm = Permission(**perm_data)
-                    db.add(perm)
-                    await db.flush()
-                    permission_map[perm_data["code"]] = perm.id
-                    print(f"  创建权限: {perm_data['code']} - {perm_data['name']}")
-
-            # 2. 初始化角色
+            # 2. 初始化角色（按 name 查含软删行并复活）
             print("\n正在初始化角色...")
             for role_data in ROLES:
-                query = select(Role).where(Role.name == role_data["name"])
-                result = await db.execute(query)
-                existing = result.scalars().one_or_none()
+                role = await _find_or_revive_role(db, role_data["name"], role_data)
+                role_id = role.id
 
-                if existing:
-                    role_id = existing.id
-                    print(f"  角色已存在: {role_data['name']} (id={role_id})")
-                    # 先删除旧关联
-                    await db.execute(
-                        role_permission.delete().where(role_permission.c.role_id == role_id)
-                    )
-                else:
-                    role = Role(name=role_data["name"], description=role_data["description"])
-                    db.add(role)
-                    await db.flush()
-                    role_id = role.id
-                    print(f"  创建角色: {role_data['name']} - {role_data['description']} (id={role_id})")
-
-                # 3. 插入角色-权限关联
-                perm_ids = [permission_map[code] for code in role_data["permission_codes"]]
-                if perm_ids:
-                    for pid in perm_ids:
+                # 3. 增量补齐角色-权限关联（不删除已有，避免覆盖线上对预置角色的调整）
+                desired = [permission_map[code] for code in role_data["permission_codes"]]
+                existing_result = await db.execute(
+                    select(role_permission.c.permission_id).where(role_permission.c.role_id == role_id)
+                )
+                existing_ids = set(existing_result.scalars().all())
+                missing = [pid for pid in desired if pid not in existing_ids]
+                if missing:
+                    for pid in missing:
                         await db.execute(
                             insert(role_permission).values(role_id=role_id, permission_id=pid)
                         )
-                    print(f"    分配权限: {len(perm_ids)} 个")
+                    print(f"    补齐权限: {len(missing)} 个")
 
             await db.commit()
             print("\nRBAC 基础数据初始化完成!")

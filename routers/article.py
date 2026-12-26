@@ -1,13 +1,10 @@
-import math
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.db_conf import get_db, get_read_db
 from models.user import User
-from models.article import Article
 from schemas.article import ArticleCreate, ArticleUpdate, ArticleResponse, ArticleListResponse
 from crud.article import get_article_by_id, get_articles, create_article, update_article, delete_article
-from crud.user import get_user_by_id
 from utils.response import success_response
 from utils.permissions import (
     require_permission, require_any_permission, check_own_or_permission,
@@ -25,17 +22,16 @@ async def list_articles(
     db: AsyncSession = Depends(get_read_db),
     user: User = Depends(require_permission(ARTICLE_READ))
 ):
-    articles, total = await get_articles(db, page, page_size)
-    total_pages = math.ceil(total / page_size)
-    
+    result = await get_articles(db, page, page_size)
+
     return success_response(
         message="获取文章列表成功",
         data=ArticleListResponse(
-            items=[ArticleResponse.model_validate(a) for a in articles],
-            total=total,
-            page=page,
-            page_size=page_size,
-            total_pages=total_pages
+            items=[ArticleResponse.model_validate(a) for a in result.items],
+            total=result.total,
+            page=result.page,
+            page_size=result.page_size,
+            total_pages=result.total_pages
         ).model_dump()
     )
 
@@ -65,12 +61,6 @@ async def create_new_article(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(ARTICLE_CREATE))
 ):
-    db_user = await get_user_by_id(db, user.id)
-    if not db_user:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="用户不存在"
-        )
     article = await create_article(db, article_data, user.id)
     return success_response(
         message="创建文章成功",

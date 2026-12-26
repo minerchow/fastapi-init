@@ -8,11 +8,18 @@ import inspect
 import logging
 import os
 import sys
+from contextvars import ContextVar
 from pathlib import Path
 
 from loguru import logger
 
-LOG_DIR = Path("logs")
+# 项目根目录锚定 LOG_DIR，避免相对当前工作目录导致日志写到别处
+BASE_DIR = Path(__file__).resolve().parent.parent
+_log_dir_setting = Path(os.getenv("LOG_DIR", "logs"))
+LOG_DIR = _log_dir_setting if _log_dir_setting.is_absolute() else BASE_DIR / _log_dir_setting
+
+# 请求级上下文：中间件写入，loguru patcher 注入每条日志
+request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 class InterceptHandler(logging.Handler):
@@ -35,13 +42,18 @@ class InterceptHandler(logging.Handler):
         )
 
 
+def _inject_request_id(record) -> None:
+    record["extra"].setdefault("request_id", request_id_var.get("-"))
+
+
 def setup_logging() -> None:
     app_env = os.getenv("APP_ENV", "development")
     debug_mode = os.getenv("DEBUG", "false").lower() in ("1", "true", "yes")
     level = "DEBUG" if debug_mode else "INFO"
 
-    # 移除 loguru 默认 handler
+    # 移除 loguru 默认 handler，并统一注入 request_id
     logger.remove()
+    logger.configure(patcher=_inject_request_id)
 
     # ── 控制台 ──
     if app_env == "development":
@@ -51,6 +63,7 @@ def setup_logging() -> None:
             format=(
                 "<green>{time:YYYY-MM-DD HH:mm:ss.SSS}</green> | "
                 "<level>{level: <8}</level> | "
+                "<magenta>{extra[request_id]}</magenta> | "
                 "<cyan>{name}</cyan>:<cyan>{function}</cyan>:<cyan>{line}</cyan> "
                 "- <level>{message}</level>"
             ),
@@ -77,7 +90,7 @@ def setup_logging() -> None:
             compression="zip",
             encoding="utf-8",
             enqueue=True,
-            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
+            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {extra[request_id]} | "
                    "{name}:{function}:{line} - {message}",
             backtrace=True,
             diagnose=False,
@@ -92,7 +105,7 @@ def setup_logging() -> None:
             compression="zip",
             encoding="utf-8",
             enqueue=True,
-            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | "
+            format="{time:YYYY-MM-DD HH:mm:ss.SSS} | {level: <8} | {extra[request_id]} | "
                    "{name}:{function}:{line} - {message}",
             backtrace=True,
             diagnose=False,

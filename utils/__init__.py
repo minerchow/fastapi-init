@@ -1,10 +1,10 @@
 from .business_exception import BusinessException
 from .error_codes import ErrorCode, get_message
 from .permissions import (
-    require_role, require_permission,
-    require_any_role, require_any_permission,
+    require_permission, require_any_permission,
     check_own_or_permission,
     get_current_user_optional,
+    PRESET_ROLE_NAMES,
     ARTICLE_READ, ARTICLE_CREATE,
     ARTICLE_UPDATE, ARTICLE_UPDATE_OWN,
     ARTICLE_DELETE, ARTICLE_DELETE_OWN,
@@ -14,10 +14,10 @@ from .permissions import (
 )
 
 __all__ = [
-    "require_role", "require_permission",
-    "require_any_role", "require_any_permission",
+    "require_permission", "require_any_permission",
     "check_own_or_permission",
     "get_current_user_optional",
+    "PRESET_ROLE_NAMES",
     "ARTICLE_READ", "ARTICLE_CREATE",
     "ARTICLE_UPDATE", "ARTICLE_UPDATE_OWN",
     "ARTICLE_DELETE", "ARTICLE_DELETE_OWN",

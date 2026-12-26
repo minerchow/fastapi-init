@@ -30,9 +30,12 @@ async def create_admin(username: str, password: str):
                 print("错误: 不存在未删除的 admin 角色，请先执行 scripts/init_rbac.py")
                 sys.exit(1)
 
-            # 2. 创建或复活用户（按 username 全量查找，含软删行）
-            result = await db.execute(select(User).where(User.username == username))
-            user = result.scalars().one_or_none()
+            # 2. 创建或复活用户（按 username 全量查找，含软删归档行）
+            archived_prefix = f"{username}@deleted:"
+            all_users = (await db.execute(select(User))).scalars().all()
+            user = next((u for u in all_users if u.username == username), None)
+            if user is None:
+                user = next((u for u in all_users if u.username.startswith(archived_prefix)), None)
 
             if user is None:
                 user = User(username=username, password=get_hash_password(password))
@@ -41,11 +44,14 @@ async def create_admin(username: str, password: str):
                 print(f"创建用户: {username} (id={user.id})")
             elif user.is_deleted:
                 user.is_deleted = False
+                user.username = username
                 user.password = get_hash_password(password)
+                user.token_version = (user.token_version or 0) + 1
                 await db.flush()
                 print(f"复活已软删用户: {username} (id={user.id})，已重置密码")
             else:
                 user.password = get_hash_password(password)
+                user.token_version = (user.token_version or 0) + 1
                 await db.flush()
                 print(f"用户已存在: {username} (id={user.id})，已重置密码")
 
@@ -62,11 +68,11 @@ async def create_admin(username: str, password: str):
                 )
                 print(f"绑定角色: admin (id={admin_role.id})")
             else:
-                print(f"已绑定 admin 角色，跳过")
+                print("已绑定 admin 角色，跳过")
 
             await invalidate_user_snapshot(user.id)
             await db.commit()
-            print("\n完成。该账号登录即拥有全部权限（JWT 只存 user_id，权限实时查库，立即生效）。")
+            print("\n完成。该账号登录即拥有全部权限（已清理用户快照，下次鉴权回源数据库生效）。")
 
         except Exception as e:
             await db.rollback()

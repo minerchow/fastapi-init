@@ -33,6 +33,9 @@ async def get_my_menus(
     只需登录态，不能要求 MENU_READ —— 普通用户的侧边栏也要用它。
     可见性由每个菜单绑定的权限决定：未绑定则所有登录用户可见；
     子菜单全部不可见时父节点一并裁剪。
+
+    不做服务端缓存：导航树直接查库（2 次查询），缓存下沉到前端 sessionStorage
+    （见前端 src/store/menu.ts），登录页挂载时清除。
     """
     tree = await get_user_nav_tree(db, user)
     return success_response(
@@ -77,8 +80,7 @@ async def create_new_menu(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_permission(MENU_CREATE))
 ):
-    # menu.path 没有 DB 唯一约束（软删除会让「删了再建同一路径」撞库），
-    # 唯一性靠这里过滤 is_deleted == False 的预查询保证。
+    # menu.path 有 DB 唯一索引兜底并发；这里预查询给出友好提示（软删改名归档腾位）。
     existing = await get_menu_by_path(db, menu_data.path)
     if existing:
         raise BusinessException(ErrorCode.DATA_CONFLICT, message="菜单路径已存在")

@@ -1,0 +1,15 @@
+.venv
+.git
+.gitignore
+__pycache__
+*.pyc
+*.log
+logs
+migrations
+app_db.sql
+smoke_fixed.py
+link_skills.py
+.homegraph
+.env
+.env.*
+!.env.example

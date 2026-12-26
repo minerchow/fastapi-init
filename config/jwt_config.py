@@ -22,6 +22,11 @@ if not JWT_SECRET_KEY or JWT_SECRET_KEY == _PLACEHOLDER_SECRET:
         )
     logger.warning("JWT_SECRET_KEY 未配置，使用默认占位密钥（仅限开发环境）")
     JWT_SECRET_KEY = _PLACEHOLDER_SECRET
+elif ENV != "development" and len(JWT_SECRET_KEY.encode("utf-8")) < 32:
+    raise RuntimeError(
+        "JWT_SECRET_KEY 强度不足：非 development 环境要求至少 32 字节"
+        "（建议 openssl rand -hex 32 生成）。"
+    )
 
 _ALLOWED_ALGORITHMS = {"HS256", "HS384", "HS512"}
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")

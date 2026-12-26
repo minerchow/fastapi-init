@@ -1,13 +1,45 @@
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, delete as sa_delete
-from crud.helpers import apply_updates, paged_query
+from sqlalchemy import select, func, update, delete as sa_delete
+from crud.helpers import PageResult, apply_updates, paged_query
+from models.base import archive_name
 from models.role import Role, role_permission
-from models.user import user_role
+from models.user import user_role, User
 from models.permission import Permission
 from schemas.role import RoleCreate, RoleUpdate
+from schemas.permission import PermissionCreate, PermissionUpdate
 from utils.business_exception import BusinessException
 from utils.error_codes import ErrorCode
-from utils.user_snapshot import invalidate_user_snapshots
+from utils.user_snapshot import defer_invalidate_user_snapshots
+
+
+async def _bump_and_defer_invalidate_users(db: AsyncSession, user_ids) -> None:
+    """角色/权限变更时自增受影响用户的 token_version 并登记提交后清快照，
+    使权限回收立即生效且不依赖 Redis 缓存失效。"""
+    ids = [uid for uid in user_ids if uid is not None]
+    if not ids:
+        return
+    await db.execute(
+        update(User).where(User.id.in_(ids)).values(token_version=User.token_version + 1)
+    )
+    defer_invalidate_user_snapshots(db, ids)
+
+
+async def _invalidate_users_of_role(db: AsyncSession, role_id: int) -> None:
+    """处理持有该角色的所有用户。"""
+    result = await db.execute(select(user_role.c.user_id).where(user_role.c.role_id == role_id))
+    await _bump_and_defer_invalidate_users(db, result.scalars().all())
+
+
+async def _invalidate_users_of_permission(db: AsyncSession, permission_id: int) -> None:
+    """处理持有该权限（经任意角色）的所有用户。"""
+    query = (
+        select(user_role.c.user_id)
+        .join(role_permission, user_role.c.role_id == role_permission.c.role_id)
+        .where(role_permission.c.permission_id == permission_id)
+        .distinct()
+    )
+    result = await db.execute(query)
+    await _bump_and_defer_invalidate_users(db, result.scalars().all())
 
 
 async def get_role_by_id(db: AsyncSession, role_id: int) -> Role | None:
@@ -28,7 +60,7 @@ async def get_role_by_name(db: AsyncSession, name: str) -> Role | None:
 
 async def get_roles(
     db: AsyncSession, page: int = 1, page_size: int = 10
-) -> tuple[list[Role], int]:
+) -> PageResult:
     stmt = select(Role).where(Role.is_deleted == False).order_by(Role.created_at.desc())
     return await paged_query(db, stmt, page, page_size)
 
@@ -41,6 +73,18 @@ async def get_all_roles(db: AsyncSession) -> list[Role]:
     return list(result.scalars().unique().all())
 
 
+async def _resolve_permissions(db: AsyncSession, permission_ids: list[int]) -> list[Permission]:
+    unique_ids = list(dict.fromkeys(permission_ids))
+    permissions = await get_permissions_by_ids(db, unique_ids)
+    if len(permissions) != len(unique_ids):
+        found_ids = {p.id for p in permissions}
+        missing = [pid for pid in unique_ids if pid not in found_ids]
+        raise BusinessException(
+            ErrorCode.PARAM_INVALID, message=f"以下权限不存在: {missing}"
+        )
+    return permissions
+
+
 async def create_role(db: AsyncSession, role_data: RoleCreate) -> Role:
     role = Role(name=role_data.name, description=role_data.description)
     db.add(role)
@@ -48,36 +92,11 @@ async def create_role(db: AsyncSession, role_data: RoleCreate) -> Role:
 
     # 关联权限
     if role_data.permission_ids:
-        permissions = await get_permissions_by_ids(db, role_data.permission_ids)
-        if len(permissions) != len(role_data.permission_ids):
-            found_ids = {p.id for p in permissions}
-            missing = [pid for pid in role_data.permission_ids if pid not in found_ids]
-            raise BusinessException(
-                ErrorCode.PARAM_INVALID, message=f"以下权限不存在: {missing}"
-            )
-        role.permissions = permissions
+        role.permissions = await _resolve_permissions(db, role_data.permission_ids)
         await db.flush()
 
     await db.refresh(role)
     return role
-
-
-async def _invalidate_users_of_role(db: AsyncSession, role_id: int) -> None:
-    """清空持有该角色的所有用户快照。"""
-    result = await db.execute(select(user_role.c.user_id).where(user_role.c.role_id == role_id))
-    await invalidate_user_snapshots(result.scalars().all())
-
-
-async def _invalidate_users_of_permission(db: AsyncSession, permission_id: int) -> None:
-    """清空持有该权限（经任意角色）的所有用户快照。"""
-    query = (
-        select(user_role.c.user_id)
-        .join(role_permission, user_role.c.role_id == role_permission.c.role_id)
-        .where(role_permission.c.permission_id == permission_id)
-        .distinct()
-    )
-    result = await db.execute(query)
-    await invalidate_user_snapshots(result.scalars().all())
 
 
 async def update_role(db: AsyncSession, role: Role, role_data: RoleUpdate) -> Role:
@@ -85,14 +104,7 @@ async def update_role(db: AsyncSession, role: Role, role_data: RoleUpdate) -> Ro
 
     # 更新权限关联
     if role_data.permission_ids is not None:
-        permissions = await get_permissions_by_ids(db, role_data.permission_ids)
-        if len(permissions) != len(role_data.permission_ids):
-            found_ids = {p.id for p in permissions}
-            missing = [pid for pid in role_data.permission_ids if pid not in found_ids]
-            raise BusinessException(
-                ErrorCode.PARAM_INVALID, message=f"以下权限不存在: {missing}"
-            )
-        role.permissions = permissions
+        role.permissions = await _resolve_permissions(db, role_data.permission_ids)
 
     await db.flush()
     await db.refresh(role)
@@ -108,6 +120,7 @@ async def delete_role(db: AsyncSession, role: Role) -> Role:
     if (used.scalar_one()) > 0:
         raise BusinessException(ErrorCode.ROLE_IN_USE)
     await db.execute(sa_delete(role_permission).where(role_permission.c.role_id == role.id))
+    role.name = archive_name(role.name, role.id, max_length=100)
     role.is_deleted = True
     await db.flush()
     await db.refresh(role)
@@ -143,7 +156,7 @@ async def get_permissions_by_ids(db: AsyncSession, ids: list[int]) -> list[Permi
 
 async def get_permissions(
     db: AsyncSession, page: int = 1, page_size: int = 10
-) -> tuple[list[Permission], int]:
+) -> PageResult:
     stmt = select(Permission).where(Permission.is_deleted == False).order_by(Permission.created_at.desc())
     return await paged_query(db, stmt, page, page_size)
 
@@ -187,6 +200,7 @@ async def delete_permission(db: AsyncSession, permission: Permission) -> Permiss
         raise BusinessException(
             ErrorCode.OPERATION_NOT_ALLOWED, message="权限仍被角色引用，无法删除"
         )
+    permission.code = archive_name(permission.code, permission.id, max_length=150)
     permission.is_deleted = True
     await db.flush()
     await db.refresh(permission)

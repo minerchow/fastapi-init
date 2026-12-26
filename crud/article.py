@@ -1,7 +1,7 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
-from crud.helpers import apply_updates, paged_query
+from crud.helpers import PageResult, apply_updates, paged_query
 from models.article import Article
 from schemas.article import ArticleCreate, ArticleUpdate
 
@@ -28,7 +28,7 @@ async def get_articles(
     db: AsyncSession,
     page: int = 1,
     page_size: int = 10
-) -> tuple[list[Article], int]:
+) -> PageResult:
     stmt = select(Article).where(Article.is_deleted == False).order_by(Article.created_at.desc())
     return await paged_query(db, stmt, page, page_size)
 

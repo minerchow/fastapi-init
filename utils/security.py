@@ -1,15 +1,25 @@
 import anyio
-from passlib.context import CryptContext
+import bcrypt
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# 登录用户不存在时也对固定假哈希跑一次 verify，抹平「存在 vs 不存在」的 bcrypt 耗时差，
+# 防止时间侧信道枚举账号（见 #36）。
+DUMMY_PASSWORD_HASH = "$2b$12$e9DtBq6bIiyDoQ4k4y5l/ugBFKmovzmL3Obx8Iq9s2HNTWeTBQspG"
+
+
+def _to_bcrypt_bytes(password: str) -> bytes:
+    # bcrypt 只处理前 72 字节，超长部分截断（与历史 passlib 行为一致）
+    return password.encode("utf-8")[:72]
 
 
 def get_hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(_to_bcrypt_bytes(password), bcrypt.gensalt(rounds=12)).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return bcrypt.checkpw(_to_bcrypt_bytes(plain_password), hashed_password.encode("utf-8"))
+    except ValueError:
+        return False
 
 
 # bcrypt 是刻意设计得很慢的同步 CPU 操作（约 100ms+），

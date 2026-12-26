@@ -41,6 +41,7 @@ class UserResponse(UserBase):
     id: int
     nickname: Optional[str] = None
     avatar: Optional[str] = None
+    is_active: bool = True
     roles: List[RoleBrief] = []
 
     model_config = ConfigDict(from_attributes=True)
@@ -78,3 +79,27 @@ class UserListResponse(BaseModel):
     page: int
     page_size: int
     total_pages: int
+
+
+class AdminUserCreate(UserCreate):
+    role_ids: Optional[List[int]] = Field(None, description="角色ID列表，省略则绑定默认 user 角色")
+
+
+class UserProfileUpdate(BaseModel):
+    nickname: Optional[str] = Field(None, max_length=50, description="昵称")
+    avatar: Optional[str] = Field(None, max_length=255, description="头像地址")
+
+
+class UserAdminUpdate(UserProfileUpdate):
+    is_active: Optional[bool] = Field(None, description="是否启用；False 表示封禁")
+
+
+class UserPasswordUpdate(BaseModel):
+    old_password: str = Field(..., description="原密码")
+    new_password: str = Field(..., description="新密码")
+    confirm_password: str = Field(..., description="确认新密码")
+
+    @field_validator("new_password", "confirm_password")
+    @classmethod
+    def check_new_password_strength(cls, v: str) -> str:
+        return _validate_password_strength(v)

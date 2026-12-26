@@ -2,10 +2,13 @@ from datetime import datetime
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 
+# 与 MySQL MEDIUMTEXT（16MB）匹配的合理字符上限，防止超大请求体
+CONTENT_MAX_LENGTH = 1_000_000
+
 
 class ArticleBase(BaseModel):
     title: str = Field(..., max_length=255, description="文章标题")
-    content: Optional[str] = Field(None, description="文章内容")
+    content: Optional[str] = Field(None, max_length=CONTENT_MAX_LENGTH, description="文章内容")
 
 
 class ArticleCreate(ArticleBase):
@@ -14,7 +17,7 @@ class ArticleCreate(ArticleBase):
 
 class ArticleUpdate(BaseModel):
     title: Optional[str] = Field(None, max_length=255, description="文章标题")
-    content: Optional[str] = Field(None, description="文章内容")
+    content: Optional[str] = Field(None, max_length=CONTENT_MAX_LENGTH, description="文章内容")
 
 
 class ArticleResponse(ArticleBase):

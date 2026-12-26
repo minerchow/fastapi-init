@@ -20,7 +20,11 @@ target_metadata = Base.metadata
 # ── 复用项目数据库配置 ──
 from config.db_conf import ASYNC_DATABASE_URL
 
-config.set_main_option("sqlalchemy.url", ASYNC_DATABASE_URL)
+# configparser 会把 % 当插值符，URL 里的 %40/%3A 等编码需转义为 %%
+config.set_main_option(
+    "sqlalchemy.url",
+    ASYNC_DATABASE_URL.render_as_string(hide_password=False).replace("%", "%%"),
+)
 
 
 def run_migrations_offline() -> None:

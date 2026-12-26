@@ -1,5 +1,5 @@
 from typing import Optional, List
-from sqlalchemy import Boolean, Integer, String, Table, Column
+from sqlalchemy import Integer, String, Table, Column
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from models.base import Base
 
@@ -24,10 +24,9 @@ class Role(Base):
     __tablename__ = "role"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    # 不加 DB 唯一约束（同 menu.path）：唯一性由 routers/role.py 预查询保证。
-    name: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    # 唯一性由 DB 唯一索引保证；软删时改名 {name}@deleted:{id} 归档腾出名字（见 crud/role.py）。
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     description: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
-    is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
     # 关联。secondaryjoin 过滤软删除权限，防止已删权限继续生效。
     # 关系加载策略统一约定：selectin 声明在模型上，读路径不再叠加 joinedload（见 AGENTS.md）。

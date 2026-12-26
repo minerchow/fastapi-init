@@ -14,7 +14,6 @@ get_current_user 每个请求都要查一次 user + roles + permissions；
 """
 import json
 import logging
-from typing import Optional
 
 from config.jwt_config import ACCESS_TOKEN_EXPIRE
 
@@ -32,9 +31,9 @@ def _serialize_user(user) -> dict:
     return {
         "id": user.id,
         "username": user.username,
-        "password": user.password,
         "nickname": user.nickname,
         "avatar": user.avatar,
+        "is_active": user.is_active,
         "roles": [
             {
                 "id": r.id,
@@ -70,9 +69,9 @@ def _deserialize_user(data: dict):
     user = User(
         id=data["id"],
         username=data["username"],
-        password=data["password"],
         nickname=data["nickname"],
         avatar=data["avatar"],
+        is_active=data.get("is_active", True),
     )
     user.roles = roles
     return user
@@ -124,3 +123,19 @@ async def _invalidate_keys(user_ids) -> None:
         await redis_client.delete(*[_key(u) for u in user_ids])
     except Exception:
         logger.exception("用户快照失效失败 user_ids=%s", user_ids)
+
+
+def _defer_invalidate(db, user_ids) -> None:
+    """把失效登记到事务提交后执行，避免并发请求在 commit 前把旧角色写回缓存。"""
+    from config.db_conf import add_post_commit_hook
+    ids = list(user_ids)
+    if ids:
+        add_post_commit_hook(db, lambda: _invalidate_keys(ids))
+
+
+def defer_invalidate_user_snapshot(db, user_id: int) -> None:
+    _defer_invalidate(db, [user_id])
+
+
+def defer_invalidate_user_snapshots(db, user_ids) -> None:
+    _defer_invalidate(db, user_ids)

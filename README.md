@@ -10,7 +10,7 @@
 | ORM | SQLAlchemy 2.0 (async, MySQL via aiomysql) |
 | 迁移 | Alembic |
 | 认证 | JWT (access + refresh token) |
-| 密码 | bcrypt via passlib |
+| 密码 | bcrypt |
 | 缓存 | Redis (async) |
 | 权限 | RBAC (角色-权限模型) |
 | 包管理 | uv |
@@ -59,24 +59,19 @@ uv run python -m uvicorn main:app --reload
 
 ### 权限控制方式
 
-路由层使用以下依赖注入进行权限检查：
+路由层使用权限码依赖注入进行权限检查：
 
 ```python
-from utils.permissions import require_role, require_any_role, require_permission
-
-# 需要指定角色
-@router.get("/admin-only")
-async def admin_only(user = Depends(require_role("admin"))):
-    ...
-
-# 需要任意一个角色
-@router.post("/articles")
-async def create_article(user = Depends(require_any_role("author", "admin"))):
-    ...
+from utils.permissions import require_permission, require_any_permission
 
 # 需要指定权限
 @router.delete("/items/{id}")
 async def delete_item(user = Depends(require_permission("article:delete"))):
+    ...
+
+# 需要任意一个权限
+@router.put("/articles/{id}")
+async def update_article(user = Depends(require_any_permission(ARTICLE_UPDATE, ARTICLE_UPDATE_OWN))):
     ...
 ```
 
@@ -96,11 +91,13 @@ async def delete_item(user = Depends(require_permission("article:delete"))):
 
 ### 认证方式
 
-需要认证的接口在请求头中携带 JWT Token：
+需要认证的接口在请求头中携带 JWT Token，必须严格使用 `Bearer ` 前缀（大小写不敏感，不接受裸 token）：
 
 ```
 Authorization: Bearer <access_token>
 ```
+
+Token 由登录/刷新接口的响应体 `data.token` 返回（`access_token` + `refresh_token`），**不使用 HttpOnly Cookie**；由前端自行保管（如内存或 localStorage）并在请求时主动放入上述请求头，登出/会话清理由前端负责删除。
 
 ---
 
@@ -116,13 +113,20 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| POST | `/api/users/register` | 无 | 用户注册 |
+| POST | `/api/users/register` | 无 | 用户注册（默认绑定 `user` 角色） |
 | POST | `/api/users/login` | 无 | 用户登录 |
 | POST | `/api/users/refresh` | 无 | 刷新 Token |
+| POST | `/api/users/logout` | 登录用户 | 登出（撤销该用户全部 token） |
 | GET | `/api/users/info` | 登录用户 | 获取当前用户信息 |
-| GET | `/api/users/{user_id}` | admin | 查看指定用户信息 |
-| PUT | `/api/users/{user_id}/roles` | admin | 修改用户角色 |
-| DELETE | `/api/users/{user_id}` | admin | 删除用户（软删除） |
+| PUT | `/api/users/me` | 登录用户 | 修改个人资料 |
+| PUT | `/api/users/password` | 登录用户 | 修改密码 |
+| GET | `/api/users` | `user:read` | 用户列表（分页） |
+| POST | `/api/users` | `user:create` | 管理员创建用户 |
+| GET | `/api/users/{user_id}` | `user:read` | 查看指定用户信息 |
+| PUT | `/api/users/{user_id}` | `user:update` | 修改用户资料/封禁 |
+| PUT | `/api/users/{user_id}/roles` | `user:assign_role` | 修改用户角色 |
+| POST | `/api/users/{user_id}/restore` | `user:update` | 恢复已软删除用户 |
+| DELETE | `/api/users/{user_id}` | `user:delete` | 删除用户（软删除） |
 
 #### POST `/api/users/register` — 用户注册
 
@@ -282,13 +286,13 @@ Authorization: Bearer <access_token>
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| GET | `/api/articles` | 无 | 文章列表（公开） |
-| GET | `/api/articles/{article_id}` | user/author/admin | 文章详情 |
-| POST | `/api/articles` | author/admin | 创建文章 |
-| PUT | `/api/articles/{article_id}` | author/admin | 更新文章（仅作者） |
-| DELETE | `/api/articles/{article_id}` | admin | 删除文章 |
+| GET | `/api/articles` | `article:read` | 文章列表 |
+| GET | `/api/articles/{article_id}` | `article:read` | 文章详情 |
+| POST | `/api/articles` | `article:create` | 创建文章 |
+| PUT | `/api/articles/{article_id}` | `article:update` 或 `article:update:own` | 更新文章（仅 own 权限限本人文章） |
+| DELETE | `/api/articles/{article_id}` | `article:delete` 或 `article:delete:own` | 删除文章（仅 own 权限限本人文章） |
 
-#### GET `/api/articles` — 文章列表（公开）
+#### GET `/api/articles` — 文章列表
 
 **查询参数：**
 | 参数 | 类型 | 默认值 | 说明 |
@@ -346,7 +350,7 @@ Authorization: Bearer <access_token>
 
 #### POST `/api/articles` — 创建文章
 
-**请求头：** `Authorization: Bearer <author/admin_token>`
+**请求头：** `Authorization: Bearer <token>`（需 `article:create` 权限）
 
 **请求体：**
 ```json
@@ -360,7 +364,7 @@ Authorization: Bearer <access_token>
 
 #### PUT `/api/articles/{article_id}` — 更新文章
 
-**请求头：** `Authorization: Bearer <author/admin_token>`
+**请求头：** `Authorization: Bearer <token>`（需 `article:update` 或 `article:update:own`）
 
 **路径参数：** `article_id` — 文章ID
 
@@ -378,7 +382,7 @@ Authorization: Bearer <access_token>
 
 #### DELETE `/api/articles/{article_id}` — 删除文章
 
-**请求头：** `Authorization: Bearer <admin_token>`
+**请求头：** `Authorization: Bearer <token>`（需 `article:delete` 或 `article:delete:own`）
 
 **路径参数：** `article_id` — 文章ID
 
@@ -394,16 +398,16 @@ Authorization: Bearer <access_token>
 
 ### 4. 角色管理 (`/api/roles`)
 
-> 所有角色管理接口均需要 admin 权限
+> 角色管理接口按 `role:*` 权限码准入
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| GET | `/api/roles` | admin | 角色列表（分页） |
-| GET | `/api/roles/all` | admin | 所有角色（不分页） |
-| GET | `/api/roles/{role_id}` | admin | 角色详情 |
-| POST | `/api/roles` | admin | 创建角色 |
-| PUT | `/api/roles/{role_id}` | admin | 更新角色 |
-| DELETE | `/api/roles/{role_id}` | admin | 删除角色 |
+| GET | `/api/roles` | `role:read` | 角色列表（分页） |
+| GET | `/api/roles/all` | `role:read` | 所有角色（不分页） |
+| GET | `/api/roles/{role_id}` | `role:read` | 角色详情 |
+| POST | `/api/roles` | `role:create` | 创建角色 |
+| PUT | `/api/roles/{role_id}` | `role:update` | 更新角色 |
+| DELETE | `/api/roles/{role_id}` | `role:delete` | 删除角色 |
 
 #### GET `/api/roles` — 角色列表
 
@@ -471,16 +475,16 @@ Authorization: Bearer <access_token>
 
 ### 5. 权限管理 (`/api/permissions`)
 
-> 所有权限管理接口均需要 admin 权限
+> 权限管理读接口用 `role:read`，写接口用 `role:update` / `role:delete`
 
 | 方法 | 路径 | 权限 | 说明 |
 |------|------|------|------|
-| GET | `/api/permissions` | admin | 权限列表（分页） |
-| GET | `/api/permissions/all` | admin | 所有权限（不分页） |
-| GET | `/api/permissions/{permission_id}` | admin | 权限详情 |
-| POST | `/api/permissions` | admin | 创建权限 |
-| PUT | `/api/permissions/{permission_id}` | admin | 更新权限 |
-| DELETE | `/api/permissions/{permission_id}` | admin | 删除权限 |
+| GET | `/api/permissions` | `role:read` | 权限列表（分页） |
+| GET | `/api/permissions/all` | `role:read` | 所有权限（不分页） |
+| GET | `/api/permissions/{permission_id}` | `role:read` | 权限详情 |
+| POST | `/api/permissions` | `role:update` | 创建权限 |
+| PUT | `/api/permissions/{permission_id}` | `role:update` | 更新权限（编码不可修改） |
+| DELETE | `/api/permissions/{permission_id}` | `role:delete` | 删除权限 |
 
 #### GET `/api/permissions` — 权限列表
 
@@ -546,6 +550,21 @@ Authorization: Bearer <access_token>
 
 ---
 
+### 6. 菜单管理 (`/api/menus`)
+
+| 方法 | 路径 | 权限 | 说明 |
+|------|------|------|------|
+| GET | `/api/menus/nav` | 登录用户 | 当前用户可见导航树（按 `user_id + 全局版本号` 缓存） |
+| GET | `/api/menus/tree` | `menu:read` | 管理端全量菜单树（不分页） |
+| GET | `/api/menus/{menu_id}` | `menu:read` | 菜单详情 |
+| POST | `/api/menus` | `menu:create` | 创建菜单 |
+| PUT | `/api/menus/{menu_id}` | `menu:update` | 更新菜单 |
+| DELETE | `/api/menus/{menu_id}` | `menu:delete` | 删除菜单（软删除并归档 path） |
+
+> 菜单树接口返回嵌套 `children` 结构；`/api/menus/nav` 仅需登录态，按菜单绑定权限与 `is_visible` 裁剪，子项全部不可见时父节点一并裁掉。
+
+---
+
 ## 项目结构
 
 ```
@@ -579,7 +598,6 @@ fastapi-init/
 │   ├── auth.py              #   JWT 创建 & 解码
 │   ├── security.py          #   密码哈希
 │   ├── permissions.py       #   RBAC 权限依赖注入
-│   ├── enums.py             #   枚举定义
 │   ├── response.py          #   统一响应格式
 │   └── exception_handlers.py#   全局异常处理
 ├── cache/                   # 缓存层
@@ -613,7 +631,9 @@ fastapi-init/
 |------|----------|----------|
 | 开发 | `.env` | `APP_ENV=development uv run fastapi dev main.py` |
 | 测试 | `.env.test` | `APP_ENV=test uv run fastapi dev main.py` |
-| 生产 | `.env.production` | `APP_ENV=production uv run fastapi run main.py` |
+| 生产 | `.env.production` | `APP_ENV=production uv run uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4` |
+
+生产环境默认关闭 `/docs`、`/redoc`、`/openapi.json`（需 `ENABLE_DOCS=true` 显式开启）；也提供 `Dockerfile`（单容器 4 worker）与 GitHub Actions CI（`.github/workflows/ci.yml` 跑 ruff + 导入/迁移链检查）。
 
 ## 数据库初始化与迁移
 
@@ -645,7 +665,7 @@ set PYTHONPATH=. && uv run python scripts\create_admin.py
 - `init_menus.py` 按权限 `code` 反查 id，码不存在时直接 `RuntimeError` 回滚，不会静默跳过绑定。
 - 本项目**没有 superuser 短路**，`admin` 能过守卫纯粹因为它恰好持有全部权限码，而它的权限集是 `init_rbac.py` 里 `[p["code"] for p in PERMISSIONS]` 算出来的。只跑迁移不跑这个脚本，admin 访问 `/api/menus/*` 会全部 403。
 
-`init_rbac.py` 与 `init_menus.py` 都是幂等的：前者按 `permission.code` / `role.name` upsert，后者按 `menu.path`（命中已软删除的同路径行会复活并同步字段）。重复执行只会打印「已存在」，不会产生重复数据。
+`init_rbac.py` 与 `init_menus.py` 都可重复执行：前者按 `permission.code` / `role.name` 查找（含软删行并复活），角色-权限只增量补齐缺失关联、不删除已有授权，不会覆盖线上对预置角色的调整；后者按 `menu.path`（命中已软删除的同路径行会复活并同步字段）。重复执行不会产生重复数据。
 
 ### 生产空库引导（第一个管理员）
 
@@ -667,7 +687,7 @@ PYTHONPATH=. uv run python scripts/init_menus.py
 PYTHONPATH=. uv run python scripts/create_admin.py <用户名>
 ```
 
-`create_admin.py` 依赖第 2 步的 admin 角色，不存在会直接报错退出；对已有用户（含软删）幂等：复活并重置密码、确保 admin 绑定，不会产生重复数据。跑完之后即可用该账号登录，在前端「用户管理」页正常建号、给其他人分配 author/user 角色。JWT 里只存 user_id、权限每次请求实时查库，绑定立即生效，无需重启服务。
+`create_admin.py` 依赖第 2 步的 admin 角色，不存在会直接报错退出；对已有用户（含软删）幂等：复活并重置密码、确保 admin 绑定，不会产生重复数据。跑完之后即可用该账号登录，在前端「用户管理」页正常建号、给其他人分配 author/user 角色。JWT 里只存 user_id，角色/权限走用户快照缓存（按 token_version 失效），绑定变更立即生效，无需重启服务。
 
 ### 校验当前状态
 

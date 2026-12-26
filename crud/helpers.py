@@ -2,11 +2,21 @@
 
 约定：第一参数均为 ``db: AsyncSession``；本模块不依赖 fastapi。
 """
-from typing import Any, Sequence
+import math
+from typing import Any, NamedTuple
 
 from pydantic import BaseModel
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+class PageResult(NamedTuple):
+    """分页查询结果，total_pages 统一在此计算（空结果时为 0），避免各路由口径不一。"""
+    items: list[Any]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 def apply_updates(obj: Any, data: BaseModel, exclude: set[str] | None = None) -> None:
@@ -25,8 +35,8 @@ async def paged_query(
     stmt: Select,
     page: int = 1,
     page_size: int = 10,
-) -> tuple[list[Any], int]:
-    """对 select 语句套分页，返回 (items, total)。total 为过滤 is_deleted 后的全量计数。
+) -> PageResult:
+    """对 select 语句套分页，返回带 total_pages 的 PageResult。
 
     stmt 需自带 where / order_by；关系加载靠模型上的 selectin，无需在此 options。
     """
@@ -36,4 +46,10 @@ async def paged_query(
     )
     total = total_result.scalar_one()
     result = await db.execute(stmt.offset(offset).limit(page_size))
-    return list(result.scalars().unique().all()), total
+    return PageResult(
+        items=list(result.scalars().unique().all()),
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=math.ceil(total / page_size) if total > 0 else 0,
+    )

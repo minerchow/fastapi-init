@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 import logging
 from datetime import datetime, timedelta, timezone
@@ -64,8 +65,8 @@ async def create_refresh_token(data: dict, expires_delta: Optional[timedelta] = 
     return await encode_jwt(to_encode)
 
 
-async def create_tokens(user_id: int) -> Dict[str, Any]:
-    token_data = {"sub": str(user_id)}
+async def create_tokens(user_id: int, token_version: int = 0) -> Dict[str, Any]:
+    token_data = {"sub": str(user_id), "tv": token_version}
     access_token = await create_access_token(token_data)
     refresh_token = await create_refresh_token(token_data)
     return {
@@ -163,9 +164,9 @@ async def _get_active(user_id: int, token_type: str) -> Optional[str]:
 
 # ── 登录 / 刷新 ──────────────────────────────────────────────────────
 
-async def create_login_tokens(user_id: int) -> Dict[str, Any]:
+async def create_login_tokens(user_id: int, token_version: int = 0) -> Dict[str, Any]:
     """登录：生成新 token 并登记 active jti（覆盖旧会话）"""
-    tokens = await create_tokens(user_id)
+    tokens = await create_tokens(user_id, token_version)
     access_jti = (await decode_jwt(tokens["access_token"]))["jti"]
     refresh_jti = (await decode_jwt(tokens["refresh_token"]))["jti"]
     await _set_active(user_id, "access", access_jti)
@@ -173,23 +174,40 @@ async def create_login_tokens(user_id: int) -> Dict[str, Any]:
     return tokens
 
 
-async def rotate_tokens(user_id: int, old_refresh_token: str) -> Dict[str, Any]:
-    """刷新：作废旧 access + 旧 refresh，签发新的一对（单会话策略）"""
-    old_payload = await decode_jwt(old_refresh_token)
-    old_refresh_jti = old_payload.get("jti")
+# 按 user_id 串行化 refresh，消除多标签页并发刷新时的竞态（复用检测 + 原子轮换）
+_ROTATE_LOCKS: dict[int, asyncio.Lock] = {}
 
-    old_access_jti = await _get_active(user_id, "access")
 
-    # 作废旧的一对
-    await _add_to_blacklist(user_id, old_access_jti, old_refresh_jti)
+def _rotate_lock(user_id: int) -> asyncio.Lock:
+    return _ROTATE_LOCKS.setdefault(user_id, asyncio.Lock())
 
-    # 签发新的一对并登记
-    tokens = await create_tokens(user_id)
-    access_jti = (await decode_jwt(tokens["access_token"]))["jti"]
-    refresh_jti = (await decode_jwt(tokens["refresh_token"]))["jti"]
-    await _set_active(user_id, "access", access_jti)
-    await _set_active(user_id, "refresh", refresh_jti)
-    return tokens
+
+async def rotate_tokens(user_id: int, old_refresh_token: str, db: AsyncSession) -> Dict[str, Any]:
+    """刷新：作废旧 access + 旧 refresh，签发新的一对并自增 token_version（单会话策略）。
+
+    在按 user_id 的锁内校验「当前 active refresh == 提交 jti」，重复使用一个已轮换的
+    refresh 会撤销该用户全部 token（复用检测），避免并发刷新互相顶掉或旧 token 复活。
+    """
+    from crud.user import bump_token_version
+
+    async with _rotate_lock(user_id):
+        old_payload = await decode_jwt(old_refresh_token)
+        old_refresh_jti = old_payload.get("jti")
+        active_refresh = await _get_active(user_id, "refresh")
+        if active_refresh is None or old_refresh_jti != active_refresh:
+            await bump_token_version(db, user_id)
+            raise HTTPException(status_code=401, detail="Refresh token has been revoked or reused")
+
+        old_access_jti = await _get_active(user_id, "access")
+        await _add_to_blacklist(user_id, old_access_jti, old_refresh_jti)
+
+        new_version = await bump_token_version(db, user_id)
+        tokens = await create_tokens(user_id, new_version)
+        access_jti = (await decode_jwt(tokens["access_token"]))["jti"]
+        refresh_jti = (await decode_jwt(tokens["refresh_token"]))["jti"]
+        await _set_active(user_id, "access", access_jti)
+        await _set_active(user_id, "refresh", refresh_jti)
+        return tokens
 
 
 # ── 撤销（改密码 / 删除用户） ────────────────────────────────────────
@@ -236,12 +254,14 @@ def _resolve_user_id(payload: Dict[str, Any]) -> int:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
-async def check_token_valid(user_id: int, payload: dict) -> None:
+async def check_token_valid(user_id: int, payload: dict, db: AsyncSession) -> None:
     """
     校验规则：
     1. jti 在黑名单中 -> 已撤销
-    2. 该类型的 active jti 与 payload.jti 不一致 -> 已被轮换顶替
-    两条命中任意一条即 401。
+    2. 该类型的 active jti 与 payload.jti 不一致（含缺失）-> 已被轮换顶替 / 会话丢失
+    3. DB token_version 与 payload.tv 不一致 -> 用户版本已变（改角色/删号/刷新），
+       即使 Redis 丢数据也不会让已撤销 token 复活（撤销不依赖 Redis）
+    三条命中任意一条即 401。
     """
     jti = payload.get("jti")
     token_type = payload.get("type")
@@ -250,21 +270,30 @@ async def check_token_valid(user_id: int, payload: dict) -> None:
         raise HTTPException(status_code=401, detail="Token has been revoked")
 
     active_jti = await _get_active(user_id, token_type)
-    if active_jti is not None and jti != active_jti:
+    if active_jti is None or jti != active_jti:
         raise HTTPException(status_code=401, detail="Token has been replaced by a new token")
+
+    from crud.user import get_token_version
+    db_version = await get_token_version(db, user_id)
+    if db_version is None or payload.get("tv") != db_version:
+        raise HTTPException(status_code=401, detail="Token has been revoked")
 
 
 async def get_current_user(
     authorization: str = Header(default=None),
     db: AsyncSession = Depends(get_db)
 ):
-    from crud.user import get_user_by_id
 
     if not authorization:
         raise HTTPException(status_code=401, detail="Missing Authorization header")
 
-    parts = authorization.split(" ")
-    token = parts[1] if len(parts) > 1 else parts[0]
+    parts = authorization.split()
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid Authorization header, expected 'Bearer <token>'"
+        )
+    token = parts[1]
 
     payload = await decode_token(token)
 
@@ -272,7 +301,7 @@ async def get_current_user(
         raise HTTPException(status_code=401, detail="Invalid token type, please use access token")
 
     user_id = _resolve_user_id(payload)
-    await check_token_valid(user_id, payload)
+    await check_token_valid(user_id, payload, db)
 
     user = await _load_user(db, user_id)
     if user is None:
@@ -287,16 +316,16 @@ async def _load_user(db: AsyncSession, user_id: int):
     from utils.user_snapshot import get_cached_user, cache_user
 
     user = await get_cached_user(user_id)
-    if user is not None:
-        return user
-    user = await get_user_by_id(db, user_id)
-    if user is not None:
-        await cache_user(user)
+    if user is None:
+        user = await get_user_by_id(db, user_id)
+        if user is not None:
+            await cache_user(user)
+    if user is not None and not user.is_active:
+        raise HTTPException(status_code=403, detail="账号已被禁用")
     return user
 
 
 async def verify_refresh_token(token: str, db: AsyncSession) -> Any:
-    from crud.user import get_user_by_id
 
     payload = await decode_token(token)
 
@@ -304,7 +333,7 @@ async def verify_refresh_token(token: str, db: AsyncSession) -> Any:
         raise HTTPException(status_code=401, detail="Invalid token type, please use refresh token")
 
     user_id = _resolve_user_id(payload)
-    await check_token_valid(user_id, payload)
+    await check_token_valid(user_id, payload, db)
 
     user = await _load_user(db, user_id)
     if user is None:

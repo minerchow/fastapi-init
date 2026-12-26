@@ -2,6 +2,7 @@ import os
 import json
 import logging
 from typing import Any
+import redis.asyncio as redis
 from dotenv import load_dotenv
 
 logger = logging.getLogger(__name__)
@@ -39,8 +40,6 @@ REDIS_CONFIG = {
 
 redis_config = REDIS_CONFIG.get(ENV, REDIS_CONFIG["development"])
 
-import redis.asyncio as redis
-
 redis_client = redis.Redis(
     host=redis_config["host"],
     port=redis_config["port"],
@@ -56,7 +55,7 @@ redis_client = redis.Redis(
 async def get_cache(key: str):
     try:
         return await redis_client.get(key)
-    except Exception as e:
+    except Exception:
         logger.exception("获取缓存失败 key=%s", key)
         return None
 
@@ -67,7 +66,7 @@ async def get_json_cache(key: str):
         if data:
             return json.loads(data)
         return None
-    except Exception as e:
+    except Exception:
         logger.exception("获取 JSON 缓存失败 key=%s", key)
         return None
 
@@ -78,7 +77,7 @@ async def set_cache(key: str, value: Any, expire: int = 3600):
             value = json.dumps(value, ensure_ascii=False)
         await redis_client.setex(key, expire, value)
         return True
-    except Exception as e:
+    except Exception:
         logger.exception("设置缓存失败 key=%s", key)
         return False
 
@@ -87,6 +86,6 @@ async def delete_cache(key: str):
     try:
         await redis_client.delete(key)
         return True
-    except Exception as e:
+    except Exception:
         logger.exception("删除缓存失败 key=%s", key)
         return False

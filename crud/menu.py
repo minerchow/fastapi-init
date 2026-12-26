@@ -7,6 +7,7 @@ from models.menu import Menu
 from models.permission import Permission
 from models.user import User
 from schemas.menu import MenuCreate, MenuTreeNode, MenuUpdate
+from models.base import archive_name
 from crud.helpers import apply_updates
 from utils.business_exception import BusinessException
 from utils.error_codes import ErrorCode
@@ -26,7 +27,7 @@ async def get_menu_by_id(db: AsyncSession, menu_id: int) -> Menu | None:
 
 
 async def get_menu_by_path(db: AsyncSession, path: str) -> Menu | None:
-    """路径唯一性预查询（menu.path 没有 DB 唯一约束，见 models/menu.py）。"""
+    """路径唯一性预查询；并发由 menu.path 的 DB 唯一索引兜底（见 models/menu.py）。"""
     query = select(Menu).where(Menu.path == path, Menu.is_deleted == False)
     result = await db.execute(query)
     return result.scalars().one_or_none()
@@ -313,7 +314,7 @@ async def delete_menu(db: AsyncSession, menu: Menu) -> Menu:
     if await count_child_menus(db, menu.id) > 0:
         raise BusinessException(ErrorCode.MENU_HAS_CHILDREN)
     # 删除前改名归档，腾出 path 给「删了再建同一路径」，并让 DB 唯一索引可保留
-    menu.path = f"{menu.path}@deleted:{menu.id}"
+    menu.path = archive_name(menu.path, menu.id, max_length=100)
     menu.is_deleted = True
     await db.flush()
     await db.refresh(menu)

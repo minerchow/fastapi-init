@@ -13,12 +13,3 @@ def success_response(message: str = "success", data=None) -> dict:
         "data": data,
     }
     return jsonable_encoder(content)
-
-
-def error_response(message: str = "error", code: int = 400, data=None) -> dict:
-    content = {
-        "code": code,
-        "message": message,
-        "data": data,
-    }
-    return jsonable_encoder(content)
