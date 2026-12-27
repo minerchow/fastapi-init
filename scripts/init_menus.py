@@ -23,17 +23,17 @@ from utils.permissions import USER_READ, ROLE_READ, MENU_READ
 # 就得在每次叶子权限变化时手工维护；而「子项全部不可见则裁掉父项」的规则
 # （见 crud/menu.filter_menus_for_user）已经自动表达了并集语义，父节点只负责结构。
 MENUS = [
-    {"path": "/home", "name": "首页", "parent": None, "permission_code": None, "sort_order": 1},
-    {"path": "/home/user", "name": "用户管理", "parent": None, "permission_code": None, "sort_order": 2},
-    {"path": "/home/user/list", "name": "用户列表", "parent": "/home/user", "permission_code": USER_READ, "sort_order": 1},
-    {"path": "/home/system", "name": "系统管理", "parent": None, "permission_code": None, "sort_order": 3},
-    {"path": "/home/system/role", "name": "角色管理", "parent": "/home/system", "permission_code": ROLE_READ, "sort_order": 1},
+    {"path": "/admin", "name": "首页", "parent": None, "permission_code": None, "sort_order": 1},
+    {"path": "/admin/user", "name": "用户管理", "parent": None, "permission_code": None, "sort_order": 2},
+    {"path": "/admin/user/list", "name": "用户列表", "parent": "/admin/user", "permission_code": USER_READ, "sort_order": 1},
+    {"path": "/admin/system", "name": "系统管理", "parent": None, "permission_code": None, "sort_order": 3},
+    {"path": "/admin/system/role", "name": "角色管理", "parent": "/admin/system", "permission_code": ROLE_READ, "sort_order": 1},
     # 绑 role:read 而非发明 permission:read —— GET /api/permissions 用的就是 ROLE_READ
     # （routers/role.py）。代价是 role:read 会同时揭示角色管理和权限管理两页。
-    {"path": "/home/system/permission", "name": "权限管理", "parent": "/home/system", "permission_code": ROLE_READ, "sort_order": 2},
+    {"path": "/admin/system/permission", "name": "权限管理", "parent": "/admin/system", "permission_code": ROLE_READ, "sort_order": 2},
     # 侧边栏改读 /api/menus/nav 之后，这条菜单行就是管理页唯一的入口：
     # 没有它，admin 也看不到「菜单管理」。绑 menu:read = 能看到入口的人正好是能操作菜单的人。
-    {"path": "/home/system/menu", "name": "菜单管理", "parent": "/home/system", "permission_code": MENU_READ, "sort_order": 3},
+    {"path": "/admin/system/menu", "name": "菜单管理", "parent": "/admin/system", "permission_code": MENU_READ, "sort_order": 3},
 ]
 
 
